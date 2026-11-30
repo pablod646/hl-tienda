@@ -18,6 +18,8 @@
 
 <svelte:head>
 	<title>Herramientas Litoral — Tienda</title>
+	<meta property="og:site_name" content="Herramientas Litoral" />
+	<meta property="og:locale" content="es_AR" />
 	<meta
 		name="description"
 		content="Herramientas eléctricas, manuales y de taller con envío a todo el país y precios por cantidad."

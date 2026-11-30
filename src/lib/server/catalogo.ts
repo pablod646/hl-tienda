@@ -1,9 +1,13 @@
 // ─── Lectura del catálogo desde la base de HL ───
 //
-// El sitio no tiene tablas propias ni sesión: lee, desde el servidor, las dos vistas públicas
-// del esquema `tienda` (`catalogo` y `catalogo_categorias`), que sólo traen lo publicado desde
-// HL. Si no hay base configurada, o no responde, muestra los datos inventados del prototipo y
-// lo dice: el sitio no se cae por eso.
+// El sitio no tiene tablas propias ni sesión: lee, desde el SERVIDOR, las dos vistas del
+// esquema `tienda` (`catalogo` y `catalogo_categorias`), que sólo traen lo publicado desde HL.
+//
+// Esas vistas no le devuelven nada a nadie que no mande la CLAVE DEL SITIO (encabezado
+// `x-tienda-clave`): la genera un superadmin en GodMode de HL y va en la variable de entorno
+// `TIENDA_CLAVE`. Es un secreto: sólo se usa acá, del lado del servidor, y nunca llega al
+// navegador. Si falta alguna variable, o la base no responde, el sitio muestra los productos de
+// ejemplo y lo dice: no se cae por eso.
 import { env } from '$env/dynamic/private';
 import {
 	CATEGORIAS_DEMO,
@@ -22,9 +26,20 @@ let guardado: { hasta: number; valor: Catalogo } | null = null;
 
 const DEMO: Catalogo = { productos: PRODUCTOS_DEMO, categorias: CATEGORIAS_DEMO, demo: true };
 
-async function leer<T>(base: string, clave: string, vista: string, consulta: string): Promise<T[]> {
+async function leer<T>(
+	base: string,
+	clave: string,
+	sitio: string,
+	vista: string,
+	consulta: string
+): Promise<T[]> {
 	const res = await fetch(`${base}/rest/v1/${vista}?${consulta}`, {
-		headers: { apikey: clave, authorization: `Bearer ${clave}`, 'accept-profile': 'tienda' },
+		headers: {
+			apikey: clave,
+			authorization: `Bearer ${clave}`,
+			'accept-profile': 'tienda',
+			'x-tienda-clave': sitio
+		},
 		signal: AbortSignal.timeout(8_000)
 	});
 	if (!res.ok) throw new Error(`${vista}: ${res.status} ${(await res.text()).slice(0, 200)}`);
@@ -34,13 +49,14 @@ async function leer<T>(base: string, clave: string, vista: string, consulta: str
 export async function leerCatalogo(): Promise<Catalogo> {
 	const base = env.SUPABASE_URL?.replace(/\/$/, '');
 	const clave = env.SUPABASE_ANON_KEY;
-	if (!base || !clave) return DEMO;
+	const sitio = env.TIENDA_CLAVE;
+	if (!base || !clave || !sitio) return DEMO;
 	if (guardado && guardado.hasta > Date.now()) return guardado.valor;
 
 	try {
 		const [filas, cats] = await Promise.all([
-			leer<any>(base, clave, 'catalogo', 'select=*&order=publicada_en.desc'),
-			leer<any>(base, clave, 'catalogo_categorias', 'select=*&order=orden,nombre')
+			leer<any>(base, clave, sitio, 'catalogo', 'select=*&order=publicada_en.desc'),
+			leer<any>(base, clave, sitio, 'catalogo_categorias', 'select=*&order=orden,nombre')
 		]);
 		const foto = (ruta: string) =>
 			`${base}/storage/v1/object/public/tienda/${ruta.split('/').map(encodeURIComponent).join('/')}`;

@@ -58,6 +58,38 @@
 					.slice(0, 4)
 			: []
 	);
+	// ─── Para compartir y para Google ───
+	let direccion = $derived(page.url.origin + page.url.pathname);
+	let bajada = $derived(
+		p ? (p.resumen || p.descripcion[0] || p.titulo).replace(/\s+/g, ' ').slice(0, 200) : ''
+	);
+	// La foto tiene que ser una dirección completa: una relativa no la levanta ninguna red.
+	let fotoCompartir = $derived(p ? new URL(imagenes(p)[0], page.url.origin).href : '');
+	let datosProducto = $derived(
+		p
+			? JSON.stringify({
+					'@context': 'https://schema.org',
+					'@type': 'Product',
+					name: p.titulo,
+					description: bajada,
+					image: imagenes(p).map((f) => new URL(f, page.url.origin).href),
+					sku: skuPublico(p.sku),
+					...(p.marca ? { brand: { '@type': 'Brand', name: p.marca } } : {}),
+					offers: {
+						'@type': 'Offer',
+						url: direccion,
+						priceCurrency: 'ARS',
+						price: p.precio,
+						availability:
+							p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+						itemCondition: p.outlet
+							? 'https://schema.org/UsedCondition'
+							: 'https://schema.org/NewCondition'
+					}
+					// Un «<» dentro del JSON cerraría la etiqueta: se escapa.
+				}).replace(/</g, '\\u003c')
+			: ''
+	);
 	let enCarrito = $derived(p ? carrito.cantidadDe(p.slug) : 0);
 	let disponible = $derived(p ? Math.max(0, p.stock - enCarrito) : 0);
 
@@ -72,7 +104,26 @@
 
 <svelte:head>
 	<title>{p ? `${p.titulo} — Herramientas Litoral` : 'Producto no encontrado'}</title>
-	{#if p}<meta name="description" content={p.resumen} />{/if}
+	{#if p}
+		<!-- Lo que muestran WhatsApp, Facebook y demás al compartir el enlace: título, bajada,
+		     precio y la primera foto (Open Graph). Sale ya armado desde el servidor. -->
+		<meta name="description" content={bajada} />
+		<link rel="canonical" href={direccion} />
+		<meta property="og:type" content="product" />
+		<meta property="og:title" content={p.titulo} />
+		<meta property="og:description" content={bajada} />
+		<meta property="og:url" content={direccion} />
+		<meta property="og:image" content={fotoCompartir} />
+		<meta property="og:image:alt" content={p.titulo} />
+		<meta property="product:price:amount" content={String(p.precio)} />
+		<meta property="product:price:currency" content="ARS" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={p.titulo} />
+		<meta name="twitter:description" content={bajada} />
+		<meta name="twitter:image" content={fotoCompartir} />
+		<!-- Para Google: el producto con su precio y si hay stock. -->
+		{@html `<script type="application/ld+json">${datosProducto}</` + `script>`}
+	{/if}
 </svelte:head>
 
 {#if !p}
