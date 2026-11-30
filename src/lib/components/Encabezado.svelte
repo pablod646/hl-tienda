@@ -2,7 +2,7 @@
 	// Encabezado: el buscador es el centro, siempre visible, con sugerencias mientras se escribe.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge, Button, Icon, Input } from '@taishods/ui';
+	import { Badge, Button, Drawer, Icon, Input } from '@taishods/ui';
 	import { CATEGORIAS, PRODUCTOS, imagenes } from '$lib/datos';
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
@@ -12,6 +12,8 @@
 
 	let consulta = $state(page.url.searchParams.get('q') ?? '');
 	let foco = $state(false);
+	// Celular: las categorías se abren en un panel lateral.
+	let menuAbierto = $state(false);
 	let oscuro = $state(false);
 
 	$effect(() => {
@@ -49,6 +51,16 @@
 
 <header class="hl-encabezado">
 	<div class="hl-fila">
+		<div class="hl-menu">
+			<Button
+				variant="ghost"
+				shape="square"
+				aria-label="Categorías"
+				onclick={() => (menuAbierto = true)}
+			>
+				<Icon name="menu" size={22} />
+			</Button>
+		</div>
 		<a href="/" class="hl-marca" aria-label="Herramientas Litoral, inicio">
 			<Icon name="hl-logo" size={34} />
 			<span class="ts type-heading-16 hl-marca-texto">Herramientas Litoral</span>
@@ -145,6 +157,46 @@
 	</nav>
 </header>
 
+<Drawer bind:open={menuAbierto} side="left" size="sm" title="Categorías">
+	<nav class="hl-menu-lista" aria-label="Categorías">
+		{#each CATEGORIAS as c (c.slug)}
+			<a
+				href={`/buscar?cat=${c.slug}`}
+				class="hl-menu-item"
+				aria-current={page.url.searchParams.get('cat') === c.slug ? 'page' : undefined}
+				onclick={() => (menuAbierto = false)}
+			>
+				<Icon name={c.icono} size={20} />
+				<span class="ts type-copy-16 flex-1">{c.nombre}</span>
+				<Icon name="chevron-right" size={16} />
+			</a>
+		{/each}
+		<a
+			href="/buscar?ofertas=1"
+			class="hl-menu-item hl-destacada"
+			onclick={() => (menuAbierto = false)}
+		>
+			<Icon name="percent" size={20} />
+			<span class="ts type-copy-16 flex-1">Ofertas</span>
+			<Icon name="chevron-right" size={16} />
+		</a>
+		<a
+			href="/buscar?outlet=1"
+			class="hl-menu-item hl-destacada"
+			onclick={() => (menuAbierto = false)}
+		>
+			<Icon name="tag" size={20} />
+			<span class="ts type-copy-16 flex-1">Outlet</span>
+			<Icon name="chevron-right" size={16} />
+		</a>
+		<a href="/buscar" class="hl-menu-item" onclick={() => (menuAbierto = false)}>
+			<Icon name="layout-grid" size={20} />
+			<span class="ts type-copy-16 flex-1">Todos los productos</span>
+			<Icon name="chevron-right" size={16} />
+		</a>
+	</nav>
+</Drawer>
+
 <style>
 	.hl-encabezado {
 		position: sticky;
@@ -211,6 +263,26 @@
 		border-top: 1px solid var(--color-gray-200);
 		border-radius: 0 0 var(--ts-radius-lg) var(--ts-radius-lg);
 	}
+	.hl-menu {
+		display: none;
+	}
+	.hl-menu-lista {
+		display: flex;
+		flex-direction: column;
+	}
+	.hl-menu-item {
+		display: flex;
+		align-items: center;
+		gap: var(--ts-space-half);
+		min-height: 52px;
+		padding: 0 var(--ts-space-half);
+		border-bottom: 1px solid var(--color-gray-200);
+		color: inherit;
+		text-decoration: none;
+	}
+	.hl-menu-item[aria-current='page'] {
+		font-weight: 600;
+	}
 	.hl-acciones {
 		display: flex;
 		align-items: center;
@@ -246,8 +318,15 @@
 	/* Celular: el buscador baja a su propia fila, a todo el ancho. */
 	@media (max-width: 767px) {
 		.hl-fila {
-			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-columns: auto minmax(0, 1fr) auto;
 			gap: var(--ts-space-half);
+		}
+		.hl-menu {
+			display: block;
+		}
+		/* La tira de categorías se cortaba contra el borde: en el celular van en el panel. */
+		.hl-categorias {
+			display: none;
 		}
 		.hl-buscador {
 			grid-column: 1 / -1;

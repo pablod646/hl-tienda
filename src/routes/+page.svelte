@@ -164,10 +164,13 @@
 	}
 	.hl-beneficios {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		/* minmax(0, …): con `1fr` a secas la columna no baja del ancho de su texto y se salía
+		   de la portada en pantallas angostas. */
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--ts-space-half);
 	}
 	.hl-beneficio {
+		min-width: 0;
 		display: flex;
 		gap: var(--ts-space-half);
 		align-items: flex-start;
@@ -182,6 +185,13 @@
 			grid-template-columns: minmax(0, 1fr);
 			padding: var(--ts-space-section) var(--ts-space-base);
 			gap: var(--ts-space-section);
+		}
+	}
+	/* Celular: el ícono arriba del texto, para que cada beneficio se lea en dos renglones. */
+	@media (max-width: 520px) {
+		.hl-beneficio {
+			flex-direction: column;
+			padding: var(--ts-space-half);
 		}
 	}
 </style>
