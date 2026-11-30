@@ -159,13 +159,7 @@
 		/>
 
 		<div class="hl-ficha">
-			<div class="ts flex flex-col gap-base min-w-0">
-				<Galeria fotos={imagenes(p)} alt={p.titulo} />
-				{#each p.videos ?? [] as video (video)}
-					<!-- svelte-ignore a11y_media_has_caption -->
-					<video class="hl-video" src={video} controls preload="metadata" playsinline></video>
-				{/each}
-			</div>
+			<Galeria fotos={imagenes(p)} videos={p.videos ?? []} alt={p.titulo} />
 
 			<div class="ts flex flex-col gap-base min-w-0">
 				<div class="ts flex flex-col gap-half">
@@ -500,13 +494,6 @@
 	}
 	.hl-detalle {
 		max-width: 820px;
-	}
-	.hl-video {
-		width: 100%;
-		max-height: 70vh;
-		border-radius: var(--ts-radius-xl);
-		border: 1px solid var(--color-gray-200);
-		background: var(--color-gray-1000);
 	}
 	.hl-specs {
 		display: grid;

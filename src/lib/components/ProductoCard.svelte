@@ -13,7 +13,7 @@
 	let primerNivel = $derived([...(p.niveles ?? [])].sort((a, b) => a.desde - b.desde)[0]);
 </script>
 
-<Card href={`/p/${p.slug}`} glow padding="xs" class="h-full">
+<Card href={`/p/${p.slug}`} glow padding="xs" class="h-full hl-tarjeta">
 	<CardMedia src={imagenes(p)[0]} alt={p.titulo} aspect="1/1" ambilight />
 	<div class="ts flex flex-col gap-quarter p-half">
 		<div class="ts flex flex-wrap gap-quarter hl-etiquetas">
@@ -51,6 +51,11 @@
 </Card>
 
 <style>
+	/* La foto del producto se ve entera: una que no es cuadrada no se recorta. La nítida es la
+	   última imagen del CardMedia (la primera es el ambilight, que rellena los costados). */
+	:global(.hl-tarjeta img:last-of-type) {
+		object-fit: contain;
+	}
 	/* Dos renglones fijos: todas las tarjetas de la grilla quedan de la misma altura. */
 	.hl-dos-lineas {
 		display: -webkit-box;
