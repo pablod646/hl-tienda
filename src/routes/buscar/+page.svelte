@@ -284,7 +284,11 @@
 		top: 132px;
 		max-height: calc(100dvh - 148px);
 		overflow-y: auto;
-		padding-right: var(--ts-space-half);
+		/* Al hacer scroll propio, el panel recorta lo que sobresale: la casilla y su anillo de foco
+		   quedaban cortados contra el borde. El relleno les da lugar y el margen negativo conserva
+		   la alineación con el título. */
+		padding: 4px var(--ts-space-half) 4px 12px;
+		margin: -4px 0 -4px -12px;
 	}
 	.hl-orden {
 		min-width: 190px;
