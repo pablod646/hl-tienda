@@ -1,0 +1,98 @@
+<script lang="ts">
+	// El carrito se abre como panel lateral al agregar: se ve qué entró sin salir de la página.
+	import { Button, Drawer, EmptyState, NumberInput, Progress } from '@taishods/ui';
+	import { carrito } from '$lib/carrito.svelte';
+	import { ENVIO_GRATIS_DESDE, imagenes } from '$lib/datos';
+	import { formatPrecio } from '$lib/precio';
+</script>
+
+<Drawer bind:open={carrito.abierto} side="right" size="md" title="Tu carrito">
+	{#if carrito.lineas.length === 0}
+		<EmptyState
+			icon="shopping-cart"
+			title="Tu carrito está vacío"
+			description="Sumá productos desde el catálogo y los vas a ver acá."
+		/>
+	{:else}
+		<div class="ts flex flex-col gap-base">
+			<div class="ts flex flex-col gap-quarter">
+				{#if carrito.envioGratis}
+					<p class="ts type-label-14 color-success-900">Tenés envío gratis en esta compra.</p>
+				{:else}
+					<p class="ts type-label-14">
+						Te faltan <strong>{formatPrecio(carrito.faltaParaEnvioGratis)}</strong> para el envío gratis.
+					</p>
+				{/if}
+				<Progress
+					value={Math.min(100, (carrito.subtotal / ENVIO_GRATIS_DESDE) * 100)}
+					aria-label="Avance hacia el envío gratis"
+				/>
+			</div>
+
+			{#each carrito.lineas as l (l.producto.slug)}
+				<div class="hl-linea">
+					<a href={`/p/${l.producto.slug}`} onclick={() => (carrito.abierto = false)}>
+						<img src={imagenes(l.producto)[0]} alt="" width="64" height="64" />
+					</a>
+					<div class="ts flex flex-col gap-quarter min-w-0">
+						<p class="ts type-copy-14 hl-dos">{l.producto.titulo}</p>
+						{#if l.unitario < l.producto.precio}
+							<p class="ts type-label-12 color-success-900">
+								Precio por cantidad: {formatPrecio(l.unitario)} c/u
+							</p>
+						{/if}
+						<div class="ts flex items-center justify-between gap-half">
+							<NumberInput
+								size="sm"
+								ariaLabel={`Cantidad de ${l.producto.titulo}`}
+								value={l.cantidad}
+								min={0}
+								max={l.producto.stock}
+								onchange={(v) => carrito.poner(l.producto.slug, v)}
+							/>
+							<span class="ts type-label-14-strong">{formatPrecio(l.subtotal)}</span>
+						</div>
+					</div>
+				</div>
+			{/each}
+		</div>
+	{/if}
+
+	{#snippet footer()}
+		{#if carrito.lineas.length > 0}
+			<div class="ts flex flex-col gap-half w-full">
+				<div class="ts flex items-center justify-between">
+					<span class="ts type-copy-14 color-subtle">Subtotal</span>
+					<span class="ts type-heading-20">{formatPrecio(carrito.subtotal)}</span>
+				</div>
+				<Button variant="primary" size="lg" href="/pago" onclick={() => (carrito.abierto = false)}>
+					Iniciar compra
+				</Button>
+				<Button variant="ghost" href="/carrito" onclick={() => (carrito.abierto = false)}>
+					Ver carrito
+				</Button>
+			</div>
+		{/if}
+	{/snippet}
+</Drawer>
+
+<style>
+	.hl-linea {
+		display: grid;
+		grid-template-columns: 64px minmax(0, 1fr);
+		gap: var(--ts-space-half);
+		padding-bottom: var(--ts-space-base);
+		border-bottom: 1px solid var(--color-gray-200);
+	}
+	.hl-linea img {
+		display: block;
+		border-radius: var(--ts-radius-lg);
+	}
+	.hl-dos {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+</style>

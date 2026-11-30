@@ -1,0 +1,474 @@
+<script lang="ts">
+	// Ficha de producto: todo lo que decide la compra entra sin bajar — fotos, precio, cuotas,
+	// stock, envío a su código postal y el botón. Lo demás va abajo.
+	import { page } from '$app/state';
+	import {
+		Accordion,
+		AccordionItem,
+		Badge,
+		Breadcrumbs,
+		Button,
+		Card,
+		CardGrid,
+		EmptyState,
+		Icon,
+		Input,
+		Note,
+		NumberInput
+	} from '@taishods/ui';
+	import Galeria from '$lib/components/Galeria.svelte';
+	import ProductoCard from '$lib/components/ProductoCard.svelte';
+	import { carrito } from '$lib/carrito.svelte';
+	import { CUOTAS, ENVIO_GRATIS_DESDE, PRODUCTOS, categoria, imagenes, porSlug } from '$lib/datos';
+	import {
+		ahorroDeNivel,
+		cotizarEnvio,
+		formatPrecio,
+		pctOferta,
+		precioDeNivel,
+		precioUnitario,
+		proximoNivel
+	} from '$lib/precio';
+	import { skuPublico } from '$lib/sku';
+
+	let p = $derived(porSlug(page.params.slug ?? ''));
+
+	let cantidad = $state(1);
+	let cp = $state('');
+	let seccion = $state<string | string[]>('descripcion');
+	// Otra ficha: se vuelve a una unidad.
+	$effect(() => {
+		void p?.slug;
+		cantidad = 1;
+	});
+
+	let oferta = $derived(p ? pctOferta(p) : null);
+	let unitario = $derived(p ? precioUnitario(p, cantidad) : 0);
+	let total = $derived(unitario * cantidad);
+	let niveles = $derived([...(p?.niveles ?? [])].sort((a, b) => a.desde - b.desde));
+	let proximo = $derived(p ? proximoNivel(p, cantidad) : null);
+	let nivelActivo = $derived(niveles.filter((n) => cantidad >= n.desde).at(-1));
+	let envio = $derived(p ? cotizarEnvio(cp, p.peso * cantidad) : null);
+	let gratis = $derived(total >= ENVIO_GRATIS_DESDE);
+	let relacionados = $derived(
+		p ? PRODUCTOS.filter((x) => x.categoria === p.categoria && x.slug !== p.slug).slice(0, 4) : []
+	);
+	let enCarrito = $derived(p ? carrito.cantidadDe(p.slug) : 0);
+	let disponible = $derived(p ? Math.max(0, p.stock - enCarrito) : 0);
+
+	function agregar(irAPagar = false) {
+		if (!p) return;
+		carrito.agregar(p.slug, cantidad);
+		if (irAPagar) location.href = '/pago';
+		// El panel del carrito es la confirmación: no hace falta además un aviso.
+		else carrito.abierto = true;
+	}
+</script>
+
+<svelte:head>
+	<title>{p ? `${p.titulo} — Herramientas Litoral` : 'Producto no encontrado'}</title>
+	{#if p}<meta name="description" content={p.resumen} />{/if}
+</svelte:head>
+
+{#if !p}
+	<EmptyState
+		icon="package-x"
+		title="No encontramos ese producto"
+		description="Puede que ya no esté publicado."
+	>
+		{#snippet actions()}<Button href="/buscar">Ver el catálogo</Button>{/snippet}
+	</EmptyState>
+{:else}
+	<div class="ts flex flex-col gap-section">
+		<Breadcrumbs
+			items={[
+				{ label: 'Inicio', href: '/' },
+				{
+					label: categoria(p.categoria)?.nombre ?? 'Productos',
+					href: `/buscar?cat=${p.categoria}`
+				},
+				{ label: p.marca, href: `/buscar?marca=${p.marca}` },
+				{ label: skuPublico(p.sku), active: true }
+			]}
+		/>
+
+		<div class="hl-ficha">
+			<Galeria fotos={imagenes(p)} alt={p.titulo} />
+
+			<div class="ts flex flex-col gap-base min-w-0">
+				<div class="ts flex flex-col gap-half">
+					<div class="ts flex flex-wrap items-center gap-quarter">
+						{#if p.outlet}
+							<Badge variant="warning">Outlet · {p.outlet.estado}</Badge>
+						{:else if p.liquidacion}
+							<Badge variant="warning">Outlet</Badge>
+						{/if}
+						{#if oferta}<Badge variant="danger" fill="solid">{oferta} % OFF</Badge>{/if}
+						<span class="ts type-label-12 color-subtle">
+							{p.marca} · Modelo {skuPublico(p.sku)}
+							{#if p.vendidos > 0}· {p.vendidos} vendidos{/if}
+						</span>
+					</div>
+					<h1 class="hl-titulo">{p.titulo}</h1>
+					<p class="ts type-copy-16 color-subtle">{p.resumen}</p>
+				</div>
+
+				{#if p.outlet}
+					<Note variant="warning">
+						<strong>{p.outlet.estado}.</strong>
+						{p.outlet.detalle} Es una unidad única: garantía de {p.outlet.garantia}.
+					</Note>
+				{/if}
+
+				<div class="ts flex flex-col gap-quarter">
+					{#if oferta && p.precioAnterior}
+						<s class="ts type-copy-14 color-subtle">{formatPrecio(p.precioAnterior)}</s>
+					{/if}
+					<div class="ts flex items-baseline flex-wrap gap-half">
+						<span class="hl-precio">{formatPrecio(unitario)}</span>
+						{#if unitario < p.precio}
+							<span class="ts type-label-14 color-success-900">
+								precio por {cantidad} unidades · antes {formatPrecio(p.precio)}
+							</span>
+						{/if}
+					</div>
+					<p class="ts type-copy-14 color-subtle">
+						Hasta {CUOTAS} cuotas de {formatPrecio(unitario / CUOTAS)} · precio final con IVA
+					</p>
+				</div>
+
+				{#if niveles.length > 0}
+					<Card variant="outline" padding="sm">
+						<div class="ts flex flex-col gap-half">
+							<p class="ts flex items-center gap-quarter type-label-14-strong">
+								<Icon name="layers" size={16} /> Llevando más, pagás menos
+							</p>
+							<div class="hl-niveles" role="radiogroup" aria-label="Precio por cantidad">
+								<button
+									type="button"
+									role="radio"
+									aria-checked={!nivelActivo}
+									class="hl-nivel"
+									class:activo={!nivelActivo}
+									onclick={() => (cantidad = 1)}
+								>
+									<span class="ts type-label-12 color-subtle">1 unidad</span>
+									<span class="ts type-label-14-strong">{formatPrecio(p.precio)}</span>
+									<span class="ts type-label-12 color-subtle">c/u</span>
+								</button>
+								{#each niveles as n (n.desde)}
+									<button
+										type="button"
+										role="radio"
+										aria-checked={nivelActivo === n}
+										class="hl-nivel"
+										class:activo={nivelActivo === n}
+										disabled={n.desde > disponible}
+										onclick={() => (cantidad = n.desde)}
+									>
+										<span class="ts type-label-12 color-subtle">Desde {n.desde} u.</span>
+										<span class="ts type-label-14-strong">
+											{formatPrecio(precioDeNivel(p.precio, n))}
+										</span>
+										<span class="ts type-label-12 color-success-900">
+											−{ahorroDeNivel(p.precio, n)} %
+										</span>
+									</button>
+								{/each}
+							</div>
+							{#if proximo && proximo.desde <= disponible}
+								<p class="ts type-copy-14 color-subtle">
+									Sumá {proximo.desde - cantidad}
+									{proximo.desde - cantidad === 1 ? 'unidad' : 'unidades'} más y cada una te queda en
+									<strong>{formatPrecio(precioDeNivel(p.precio, proximo))}</strong>.
+								</p>
+							{/if}
+						</div>
+					</Card>
+				{/if}
+
+				<div class="ts flex flex-col gap-half">
+					{#if disponible === 0}
+						<Note variant="info">
+							{enCarrito > 0
+								? 'Ya tenés en el carrito todas las unidades disponibles.'
+								: 'Sin stock por ahora.'}
+						</Note>
+					{:else}
+						<div class="ts flex flex-wrap items-end gap-half">
+							{#if !p.outlet}
+								<div class="hl-cantidad">
+									<NumberInput
+										label="Cantidad"
+										size="lg"
+										bind:value={cantidad}
+										min={1}
+										max={disponible}
+										onchange={(v) => (cantidad = Math.max(1, Math.min(disponible, v || 1)))}
+									/>
+								</div>
+							{/if}
+							<p class="ts type-copy-14 hl-stock" class:poco={disponible <= 5}>
+								{#if p.outlet}
+									Unidad única
+								{:else if disponible <= 5}
+									¡Quedan {disponible}!
+								{:else}
+									<Icon name="check" size={14} /> Stock disponible
+								{/if}
+							</p>
+						</div>
+						<div class="hl-botones">
+							<Button variant="primary" size="lg" onclick={() => agregar(true)}>
+								Comprar ahora · {formatPrecio(total)}
+							</Button>
+							<Button variant="secondary" size="lg" onclick={() => agregar()}>
+								{#snippet prefix()}<Icon name="shopping-cart" size={18} />{/snippet}
+								Agregar al carrito
+							</Button>
+						</div>
+					{/if}
+				</div>
+
+				<Card variant="outline" padding="sm">
+					<div class="ts flex flex-col gap-half">
+						<p class="ts flex items-center gap-quarter type-label-14-strong">
+							<Icon name="truck" size={16} /> Envío y retiro
+						</p>
+						{#if gratis}
+							<p class="ts type-copy-14 color-success-900">
+								Esta compra tiene envío gratis a todo el país.
+							</p>
+						{/if}
+						<div class="hl-cp">
+							<Input
+								label="Tu código postal"
+								placeholder="Ej.: 3000"
+								inputmode="numeric"
+								maxlength={4}
+								bind:value={cp}
+							/>
+						</div>
+						{#if envio}
+							<p class="ts type-copy-14">
+								Andreani a domicilio:
+								<strong>{gratis ? 'Gratis' : formatPrecio(envio.costo)}</strong>
+								· llega en {envio.dias}
+							</p>
+						{:else if cp.length > 0}
+							<p class="ts type-copy-14 color-subtle">Escribí los 4 números de tu código postal.</p>
+						{/if}
+						<p class="ts flex items-center gap-quarter type-copy-14">
+							<Icon name="store" size={16} /> Retiro en el local: <strong>gratis</strong>, listo en
+							24 h
+						</p>
+					</div>
+				</Card>
+
+				<ul class="hl-confianza">
+					<li>
+						<Icon name="shield-check" size={16} /> Garantía {p.outlet
+							? `de ${p.outlet.garantia}`
+							: 'oficial'}
+					</li>
+					<li><Icon name="rotate-ccw" size={16} /> 30 días para cambios</li>
+					<li><Icon name="receipt-text" size={16} /> Factura A o B</li>
+				</ul>
+			</div>
+		</div>
+
+		<div class="hl-detalle">
+			<Accordion bind:value={seccion} multiple>
+				<AccordionItem value="descripcion" title="Descripción">
+					<div class="ts flex flex-col gap-half">
+						{#each p.descripcion as parrafo (parrafo)}
+							<p class="ts type-copy-16">{parrafo}</p>
+						{/each}
+					</div>
+				</AccordionItem>
+				<AccordionItem value="specs" title="Especificaciones">
+					<dl class="hl-specs">
+						<dt>Modelo</dt>
+						<dd>{skuPublico(p.sku)}</dd>
+						{#each p.specs as [k, v] (k)}
+							<dt>{k}</dt>
+							<dd>{v}</dd>
+						{/each}
+						<dt>Peso del bulto</dt>
+						<dd>{String(p.peso).replace('.', ',')} kg</dd>
+					</dl>
+				</AccordionItem>
+				<AccordionItem value="envios" title="Envíos, cambios y garantía">
+					<p class="ts type-copy-16">
+						Despachamos por Andreani a todo el país, o lo retirás en el local sin costo. Tenés 30
+						días para cambiarlo y la garantía corre desde la fecha de la factura.
+					</p>
+				</AccordionItem>
+			</Accordion>
+		</div>
+
+		{#if relacionados.length > 0}
+			<section class="ts flex flex-col gap-base" aria-labelledby="t-rel">
+				<h2 id="t-rel" class="ts type-heading-24">También te puede servir</h2>
+				<CardGrid min="sm">
+					{#each relacionados as r (r.slug)}
+						<ProductoCard producto={r} />
+					{/each}
+				</CardGrid>
+			</section>
+		{/if}
+	</div>
+
+	<!-- Celular: el botón de compra queda siempre al alcance del pulgar. -->
+	{#if disponible > 0}
+		<div class="hl-barra">
+			<div class="ts flex flex-col min-w-0">
+				<span class="ts type-label-12 color-subtle">
+					{cantidad}
+					{cantidad === 1 ? 'unidad' : 'unidades'}
+				</span>
+				<span class="ts type-heading-16">{formatPrecio(total)}</span>
+			</div>
+			<Button variant="primary" size="lg" onclick={() => agregar()}>Agregar al carrito</Button>
+		</div>
+	{/if}
+{/if}
+
+<style>
+	.hl-ficha {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		gap: var(--ts-space-double);
+		align-items: start;
+	}
+	.hl-titulo {
+		margin: 0;
+		font-size: clamp(22px, 2.4vw, 30px);
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+		font-weight: 600;
+		text-wrap: balance;
+	}
+	.hl-precio {
+		font-size: clamp(34px, 4vw, 44px);
+		line-height: 1;
+		letter-spacing: -0.03em;
+		font-weight: 600;
+	}
+	.hl-niveles {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+		gap: var(--ts-space-half);
+	}
+	.hl-nivel {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: var(--ts-space-half);
+		border: 1px solid var(--color-gray-300);
+		border-radius: var(--ts-radius-lg);
+		background: var(--color-background-100);
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			box-shadow 0.15s;
+	}
+	.hl-nivel:hover:not(:disabled) {
+		border-color: var(--color-gray-700);
+	}
+	.hl-nivel.activo {
+		border-color: var(--color-gray-1000);
+		box-shadow: 0 0 0 1px var(--color-gray-1000);
+	}
+	.hl-nivel:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.hl-cantidad {
+		width: 150px;
+	}
+	.hl-stock {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding-bottom: 12px;
+		color: var(--color-success-900);
+	}
+	.hl-stock.poco {
+		color: var(--color-warning-900);
+		font-weight: 600;
+	}
+	.hl-botones {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--ts-space-half);
+	}
+	.hl-cp {
+		max-width: 200px;
+	}
+	.hl-confianza {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--ts-space-half) var(--ts-space-base);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 13px;
+		color: var(--color-gray-900);
+	}
+	.hl-confianza li {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.hl-detalle {
+		max-width: 820px;
+	}
+	.hl-specs {
+		display: grid;
+		grid-template-columns: minmax(120px, 220px) minmax(0, 1fr);
+		margin: 0;
+		font-size: 14px;
+	}
+	.hl-specs dt,
+	.hl-specs dd {
+		margin: 0;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--color-gray-200);
+	}
+	.hl-specs dt {
+		color: var(--color-gray-800);
+	}
+	.hl-barra {
+		display: none;
+	}
+	@media (max-width: 900px) {
+		.hl-ficha {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--ts-space-section);
+		}
+	}
+	@media (max-width: 767px) {
+		.hl-botones {
+			grid-template-columns: 1fr;
+		}
+		.hl-barra {
+			position: fixed;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			z-index: 20;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--ts-space-base);
+			padding: var(--ts-space-half) var(--ts-space-base);
+			padding-bottom: calc(var(--ts-space-half) + env(safe-area-inset-bottom, 0px));
+			background: var(--color-background-100);
+			border-top: 1px solid var(--color-gray-200);
+		}
+	}
+</style>

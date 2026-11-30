@@ -1,0 +1,339 @@
+<script lang="ts">
+	// Listado y resultados de búsqueda. Los filtros viven en la URL: se puede compartir el enlace
+	// y el botón Atrás del navegador deshace el último filtro.
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import {
+		Breadcrumbs,
+		Button,
+		CardGrid,
+		Checkbox,
+		Drawer,
+		EmptyState,
+		Icon,
+		Select,
+		Tag
+	} from '@taishods/ui';
+	import ProductoCard from '$lib/components/ProductoCard.svelte';
+	import { CATEGORIAS, ENVIO_GRATIS_DESDE, MARCAS, PRODUCTOS, categoria } from '$lib/datos';
+	import { formatPrecio, pctOferta } from '$lib/precio';
+	import { buscar } from '$lib/sku';
+
+	const RANGOS = [
+		{ id: '0-20000', nombre: 'Hasta $ 20.000', min: 0, max: 20000 },
+		{ id: '20000-80000', nombre: '$ 20.000 a $ 80.000', min: 20000, max: 80000 },
+		{ id: '80000-200000', nombre: '$ 80.000 a $ 200.000', min: 80000, max: 200000 },
+		{ id: '200000-', nombre: 'Más de $ 200.000', min: 200000, max: Infinity }
+	];
+	const ORDENES = [
+		{ value: 'relevancia', label: 'Más relevantes' },
+		{ value: 'vendidos', label: 'Más vendidos' },
+		{ value: 'menor', label: 'Menor precio' },
+		{ value: 'mayor', label: 'Mayor precio' }
+	];
+
+	let sp = $derived(page.url.searchParams);
+	let q = $derived(sp.get('q') ?? '');
+	let cat = $derived(sp.get('cat') ?? '');
+	let marcas = $derived(sp.getAll('marca'));
+	let rango = $derived(sp.get('precio') ?? '');
+	let orden = $derived(sp.get('orden') ?? 'relevancia');
+	const marca = (clave: string) => sp.get(clave) === '1';
+
+	function cambiar(fn: (p: URLSearchParams) => void) {
+		const nuevo = new URLSearchParams(sp);
+		fn(nuevo);
+		goto(`/buscar?${nuevo}`, { keepFocus: true, noScroll: true });
+	}
+	const alternar = (clave: string, valor: string) =>
+		cambiar((p) => {
+			const actuales = p.getAll(clave);
+			p.delete(clave);
+			for (const v of actuales.includes(valor)
+				? actuales.filter((x) => x !== valor)
+				: [...actuales, valor])
+				p.append(clave, v);
+		});
+	const poner = (clave: string, valor: string | null) =>
+		cambiar((p) => (valor ? p.set(clave, valor) : p.delete(clave)));
+
+	let base = $derived(buscar(PRODUCTOS, q));
+	let resultados = $derived.by(() => {
+		const r = RANGOS.find((x) => x.id === rango);
+		const lista = base.filter(
+			(p) =>
+				(!cat || p.categoria === cat) &&
+				(marcas.length === 0 || marcas.includes(p.marca)) &&
+				(!r || (p.precio >= r.min && p.precio < r.max)) &&
+				(!marca('ofertas') || pctOferta(p) !== null) &&
+				(!marca('outlet') || !!p.outlet || !!p.liquidacion) &&
+				(!marca('mayorista') || (p.niveles?.length ?? 0) > 0) &&
+				(!marca('gratis') || p.precio >= ENVIO_GRATIS_DESDE)
+		);
+		if (orden === 'menor') return [...lista].sort((a, b) => a.precio - b.precio);
+		if (orden === 'mayor') return [...lista].sort((a, b) => b.precio - a.precio);
+		if (orden === 'vendidos') return [...lista].sort((a, b) => b.vendidos - a.vendidos);
+		return lista;
+	});
+
+	// Cuántos resultados daría cada opción: una opción que da cero se ve, pero apagada.
+	const cuenta = (fn: (p: (typeof PRODUCTOS)[number]) => boolean) => base.filter(fn).length;
+
+	// Lo aplicado, como etiquetas que se quitan con un toque.
+	let aplicados = $derived([
+		...(cat ? [{ texto: categoria(cat)?.nombre ?? cat, quitar: () => poner('cat', null) }] : []),
+		...marcas.map((m) => ({ texto: m, quitar: () => alternar('marca', m) })),
+		...(rango
+			? [
+					{
+						texto: RANGOS.find((r) => r.id === rango)?.nombre ?? rango,
+						quitar: () => poner('precio', null)
+					}
+				]
+			: []),
+		...(marca('ofertas') ? [{ texto: 'En oferta', quitar: () => poner('ofertas', null) }] : []),
+		...(marca('outlet') ? [{ texto: 'Outlet', quitar: () => poner('outlet', null) }] : []),
+		...(marca('mayorista')
+			? [{ texto: 'Precio mayorista', quitar: () => poner('mayorista', null) }]
+			: []),
+		...(marca('gratis') ? [{ texto: 'Envío gratis', quitar: () => poner('gratis', null) }] : [])
+	]);
+
+	let titulo = $derived(
+		q
+			? `Resultados para «${q}»`
+			: cat
+				? (categoria(cat)?.nombre ?? 'Productos')
+				: marca('outlet')
+					? 'Outlet'
+					: marca('ofertas')
+						? 'Ofertas'
+						: 'Todos los productos'
+	);
+	let migas = $derived([
+		{ label: 'Inicio', href: '/' },
+		...(cat && q ? [{ label: categoria(cat)?.nombre ?? cat, href: `/buscar?cat=${cat}` }] : []),
+		{ label: titulo, active: true }
+	]);
+
+	let filtrosAbiertos = $state(false);
+</script>
+
+<svelte:head><title>{titulo} — Herramientas Litoral</title></svelte:head>
+
+{#snippet filtros()}
+	<div class="ts flex flex-col gap-section">
+		<fieldset class="hl-grupo">
+			<legend class="ts type-label-14-strong">Categoría</legend>
+			{#each CATEGORIAS as c (c.slug)}
+				{@const n = cuenta((p) => p.categoria === c.slug)}
+				<button
+					type="button"
+					class="hl-opcion"
+					class:activa={cat === c.slug}
+					disabled={n === 0}
+					onclick={() => poner('cat', cat === c.slug ? null : c.slug)}
+				>
+					<span>{c.nombre}</span><span class="ts color-subtle">{n}</span>
+				</button>
+			{/each}
+		</fieldset>
+
+		<fieldset class="hl-grupo">
+			<legend class="ts type-label-14-strong">Marca</legend>
+			{#each MARCAS as m (m)}
+				<Checkbox
+					label={`${m} (${cuenta((p) => p.marca === m)})`}
+					checked={marcas.includes(m)}
+					onchange={() => alternar('marca', m)}
+				/>
+			{/each}
+		</fieldset>
+
+		<fieldset class="hl-grupo">
+			<legend class="ts type-label-14-strong">Precio</legend>
+			{#each RANGOS as r (r.id)}
+				{@const n = cuenta((p) => p.precio >= r.min && p.precio < r.max)}
+				<button
+					type="button"
+					class="hl-opcion"
+					class:activa={rango === r.id}
+					disabled={n === 0}
+					onclick={() => poner('precio', rango === r.id ? null : r.id)}
+				>
+					<span>{r.nombre}</span><span class="ts color-subtle">{n}</span>
+				</button>
+			{/each}
+		</fieldset>
+
+		<fieldset class="hl-grupo">
+			<legend class="ts type-label-14-strong">Beneficios</legend>
+			<Checkbox
+				label="En oferta"
+				checked={marca('ofertas')}
+				onchange={(v) => poner('ofertas', v ? '1' : null)}
+			/>
+			<Checkbox
+				label="Precio mayorista"
+				checked={marca('mayorista')}
+				onchange={(v) => poner('mayorista', v ? '1' : null)}
+			/>
+			<Checkbox
+				label="Envío gratis"
+				checked={marca('gratis')}
+				onchange={(v) => poner('gratis', v ? '1' : null)}
+			/>
+			<Checkbox
+				label="Outlet"
+				checked={marca('outlet')}
+				onchange={(v) => poner('outlet', v ? '1' : null)}
+			/>
+		</fieldset>
+	</div>
+{/snippet}
+
+<div class="ts flex flex-col gap-base">
+	<Breadcrumbs items={migas} />
+
+	<div class="ts flex flex-wrap items-end justify-between gap-base">
+		<div>
+			<h1 class="ts type-heading-32">{titulo}</h1>
+			<p class="ts type-copy-14 color-subtle" aria-live="polite">
+				{resultados.length}
+				{resultados.length === 1 ? 'producto' : 'productos'}
+				{#if marca('gratis') || resultados.some((p) => p.precio >= ENVIO_GRATIS_DESDE)}
+					· envío gratis desde {formatPrecio(ENVIO_GRATIS_DESDE)}
+				{/if}
+			</p>
+		</div>
+		<div class="ts flex items-center gap-half">
+			<Button variant="secondary" class="md:hidden" onclick={() => (filtrosAbiertos = true)}>
+				{#snippet prefix()}<Icon name="sliders-horizontal" size={16} />{/snippet}
+				Filtros{aplicados.length ? ` (${aplicados.length})` : ''}
+			</Button>
+			<div class="hl-orden">
+				<Select
+					aria-label="Ordenar por"
+					options={ORDENES}
+					value={orden}
+					onchange={(v) => poner('orden', v === 'relevancia' ? null : String(v))}
+				/>
+			</div>
+		</div>
+	</div>
+
+	{#if aplicados.length > 0}
+		<div class="ts flex flex-wrap items-center gap-quarter">
+			{#each aplicados as a (a.texto)}
+				<Tag dismissible onclose={a.quitar} closeLabel={`Quitar ${a.texto}`}>{a.texto}</Tag>
+			{/each}
+			<Button
+				variant="ghost"
+				size="sm"
+				onclick={() => goto(q ? `/buscar?q=${encodeURIComponent(q)}` : '/buscar')}
+			>
+				Limpiar todo
+			</Button>
+		</div>
+	{/if}
+
+	<div class="hl-listado">
+		<aside class="hl-lateral" aria-label="Filtros">{@render filtros()}</aside>
+		<div class="ts min-w-0">
+			{#if resultados.length === 0}
+				<EmptyState
+					icon="search-x"
+					title="No encontramos productos con esos filtros"
+					description="Probá quitando algún filtro, o buscá por la marca o el modelo."
+				>
+					{#snippet actions()}
+						<Button variant="secondary" href="/buscar">Ver todos los productos</Button>
+					{/snippet}
+				</EmptyState>
+			{:else}
+				<!-- Columnas fijas: con auto-fit, un único resultado se estira a todo el ancho. -->
+				<CardGrid columns={{ base: 2, md: 3, lg: 4 }}>
+					{#each resultados as p (p.slug)}
+						<ProductoCard producto={p} />
+					{/each}
+				</CardGrid>
+			{/if}
+		</div>
+	</div>
+</div>
+
+<Drawer bind:open={filtrosAbiertos} side="left" size="sm" title="Filtros">
+	{@render filtros()}
+	{#snippet footer()}
+		<Button variant="primary" class="w-full" onclick={() => (filtrosAbiertos = false)}>
+			Ver {resultados.length}
+			{resultados.length === 1 ? 'producto' : 'productos'}
+		</Button>
+	{/snippet}
+</Drawer>
+
+<style>
+	.hl-listado {
+		display: grid;
+		grid-template-columns: 240px minmax(0, 1fr);
+		gap: var(--ts-space-double);
+		align-items: start;
+	}
+	.hl-lateral {
+		position: sticky;
+		top: 132px;
+		max-height: calc(100dvh - 148px);
+		overflow-y: auto;
+		padding-right: var(--ts-space-half);
+	}
+	.hl-orden {
+		min-width: 190px;
+	}
+	.hl-grupo {
+		display: flex;
+		flex-direction: column;
+		gap: var(--ts-space-quarter);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+	}
+	.hl-grupo legend {
+		padding: 0 0 var(--ts-space-half);
+	}
+	.hl-opcion {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--ts-space-half);
+		padding: 6px 10px;
+		margin: 0 -10px;
+		border: 0;
+		border-radius: var(--ts-radius-md);
+		background: none;
+		color: var(--color-gray-900);
+		font: inherit;
+		font-size: 14px;
+		text-align: start;
+		cursor: pointer;
+	}
+	.hl-opcion:hover:not(:disabled) {
+		background: var(--color-gray-100);
+	}
+	.hl-opcion.activa {
+		background: var(--color-gray-100);
+		color: var(--color-gray-1000);
+		font-weight: 600;
+	}
+	.hl-opcion:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	@media (max-width: 767px) {
+		.hl-listado {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.hl-lateral {
+			display: none;
+		}
+	}
+</style>

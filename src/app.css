@@ -1,0 +1,22 @@
+/* El CSS de TaishoDS lo escribe el plugin `taisho()` en `taisho/` a partir de taisho.config.ts.
+   Las clases van en modo scope: sin prefijo y con la llave `ts` en el mismo elemento. */
+@import '../taisho/fonts.css';
+@import '../taisho/theme.css';
+@import '../taisho/taisho.css';
+
+html {
+	-webkit-tap-highlight-color: transparent;
+	scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
+
+/* El ancho de lectura de la tienda. */
+.hl-pagina {
+	max-width: 1280px;
+	margin: 0 auto;
+	padding: var(--ts-space-section) var(--ts-space-base);
+}

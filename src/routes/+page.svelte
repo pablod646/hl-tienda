@@ -1,0 +1,187 @@
+<script lang="ts">
+	import { Button, Card, CardGrid, Icon } from '@taishods/ui';
+	import ProductoCard from '$lib/components/ProductoCard.svelte';
+	import { CATEGORIAS, ENVIO_GRATIS_DESDE, PRODUCTOS } from '$lib/datos';
+	import { formatPrecio, pctOferta } from '$lib/precio';
+
+	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check
+
+	const ofertas = PRODUCTOS.filter((p) => pctOferta(p) && !p.outlet).slice(0, 4);
+	const masVendidos = [...PRODUCTOS]
+		.filter((p) => !p.outlet)
+		.sort((a, b) => b.vendidos - a.vendidos)
+		.slice(0, 8);
+	const mayoristas = PRODUCTOS.filter((p) => p.niveles?.length).slice(0, 4);
+	const outlet = PRODUCTOS.filter((p) => p.outlet || p.liquidacion).slice(0, 4);
+	const cuantos = (slug: string) => PRODUCTOS.filter((p) => p.categoria === slug).length;
+</script>
+
+<div class="ts flex flex-col gap-double">
+	<section class="hl-portada">
+		<div class="ts flex flex-col gap-base hl-portada-texto">
+			<p class="ts type-label-14 color-subtle">Herramientas Litoral · Tienda oficial</p>
+			<h1 class="hl-titular">
+				Las herramientas que usás todos los días, al precio de comprarlas bien.
+			</h1>
+			<p class="ts type-copy-16 color-subtle">
+				Precio por cantidad desde la primera caja, envío a todo el país por Andreani y retiro en el
+				local sin costo.
+			</p>
+			<div class="ts flex flex-wrap gap-half">
+				<Button variant="primary" size="lg" href="/buscar">Ver el catálogo</Button>
+				<Button variant="secondary" size="lg" href="/buscar?ofertas=1">Ofertas de la semana</Button>
+			</div>
+		</div>
+		<div class="hl-beneficios">
+			<div class="hl-beneficio">
+				<Icon name="truck" size={22} />
+				<div>
+					<p class="ts type-label-14-strong">Envío gratis</p>
+					<p class="ts type-copy-14 color-subtle">Desde {formatPrecio(ENVIO_GRATIS_DESDE)}</p>
+				</div>
+			</div>
+			<div class="hl-beneficio">
+				<Icon name="layers" size={22} />
+				<div>
+					<p class="ts type-label-14-strong">Precio mayorista</p>
+					<p class="ts type-copy-14 color-subtle">Baja solo al sumar unidades</p>
+				</div>
+			</div>
+			<div class="hl-beneficio">
+				<Icon name="credit-card" size={22} />
+				<div>
+					<p class="ts type-label-14-strong">Hasta 6 cuotas</p>
+					<p class="ts type-copy-14 color-subtle">O transferencia</p>
+				</div>
+			</div>
+			<div class="hl-beneficio">
+				<Icon name="shield-check" size={22} />
+				<div>
+					<p class="ts type-label-14-strong">Garantía oficial</p>
+					<p class="ts type-copy-14 color-subtle">Con factura en cada compra</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="ts flex flex-col gap-base" aria-labelledby="t-categorias">
+		<h2 id="t-categorias" class="ts type-heading-24">Categorías</h2>
+		<CardGrid min="xs" gap="half">
+			{#each CATEGORIAS as c (c.slug)}
+				<Card href={`/buscar?cat=${c.slug}`} glow padding="md" class="h-full">
+					<div class="ts flex flex-col gap-half">
+						<Icon name={c.icono} size={26} />
+						<p class="ts type-label-14-strong">{c.nombre}</p>
+						<p class="ts type-copy-14 color-subtle">{cuantos(c.slug)} productos</p>
+					</div>
+				</Card>
+			{/each}
+		</CardGrid>
+	</section>
+
+	{#snippet tira(id: string, titulo: string, bajada: string, href: string, lista: typeof PRODUCTOS)}
+		<section class="ts flex flex-col gap-base" aria-labelledby={id}>
+			<div class="ts flex items-end justify-between gap-base">
+				<div>
+					<h2 {id} class="ts type-heading-24">{titulo}</h2>
+					<p class="ts type-copy-14 color-subtle">{bajada}</p>
+				</div>
+				<Button variant="ghost" {href}>
+					Ver todo
+					{#snippet suffix()}<Icon name="arrow-right" size={16} />{/snippet}
+				</Button>
+			</div>
+			<CardGrid min="sm">
+				{#each lista as p (p.slug)}
+					<ProductoCard producto={p} />
+				{/each}
+			</CardGrid>
+		</section>
+	{/snippet}
+
+	{@render tira(
+		't-ofertas',
+		'Ofertas',
+		'Precios rebajados por tiempo limitado.',
+		'/buscar?ofertas=1',
+		ofertas
+	)}
+	{@render tira(
+		't-vendidos',
+		'Los más vendidos',
+		'Lo que más se llevan los que saben.',
+		'/buscar?orden=vendidos',
+		masVendidos
+	)}
+	{@render tira(
+		't-mayorista',
+		'Mejor precio por cantidad',
+		'Sumá unidades y el precio baja en todas.',
+		'/buscar?mayorista=1',
+		mayoristas
+	)}
+	{@render tira(
+		't-outlet',
+		'Outlet',
+		'Liquidación y unidades con detalle, cada una con su garantía.',
+		'/buscar?outlet=1',
+		outlet
+	)}
+</div>
+
+<style>
+	.hl-portada {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+		gap: var(--ts-space-double);
+		align-items: center;
+		padding: var(--ts-space-double);
+		border: 1px solid var(--color-gray-200);
+		border-radius: 24px;
+		background:
+			radial-gradient(
+				60% 90% at 100% 0%,
+				color-mix(in srgb, var(--color-brand-600) 14%, transparent),
+				transparent
+			),
+			radial-gradient(
+				50% 80% at 0% 100%,
+				color-mix(in srgb, var(--color-accent-600) 12%, transparent),
+				transparent
+			),
+			var(--color-background-100);
+	}
+	.hl-titular {
+		margin: 0;
+		font-size: clamp(30px, 4.2vw, 52px);
+		line-height: 1.05;
+		letter-spacing: -0.03em;
+		font-weight: 600;
+		text-wrap: balance;
+	}
+	.hl-portada-texto p {
+		max-width: 46ch;
+	}
+	.hl-beneficios {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--ts-space-half);
+	}
+	.hl-beneficio {
+		display: flex;
+		gap: var(--ts-space-half);
+		align-items: flex-start;
+		padding: var(--ts-space-base);
+		border: 1px solid var(--color-gray-200);
+		border-radius: var(--ts-radius-xl);
+		background: color-mix(in srgb, var(--color-background-100) 70%, transparent);
+		backdrop-filter: blur(8px);
+	}
+	@media (max-width: 900px) {
+		.hl-portada {
+			grid-template-columns: minmax(0, 1fr);
+			padding: var(--ts-space-section) var(--ts-space-base);
+			gap: var(--ts-space-section);
+		}
+	}
+</style>

@@ -1,0 +1,114 @@
+<script lang="ts">
+	import '../app.css';
+	import { Icon, Toaster } from '@taishods/ui';
+	import Encabezado from '$lib/components/Encabezado.svelte';
+	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
+	import { carrito } from '$lib/carrito.svelte';
+
+	let { children } = $props();
+
+	$effect(() => carrito.cargar());
+</script>
+
+<svelte:head>
+	<title>Herramientas Litoral — Tienda</title>
+	<meta
+		name="description"
+		content="Herramientas eléctricas, manuales y de taller con envío a todo el país y precios por cantidad."
+	/>
+</svelte:head>
+
+<div class="hl-sitio">
+	<p class="hl-aviso ts type-label-12">
+		<Icon name="flask-conical" size={14} /> Prototipo de diseño: productos, precios y stock son inventados.
+	</p>
+	<Encabezado />
+	<main class="hl-pagina">
+		{@render children()}
+	</main>
+
+	<footer class="hl-pie">
+		<div class="hl-pie-grilla">
+			<div class="ts flex flex-col gap-half">
+				<p class="ts flex items-center gap-half type-heading-16">
+					<Icon name="hl-logo" size={28} /> Herramientas Litoral
+				</p>
+				<p class="ts type-copy-14 color-subtle">
+					Herramientas para el taller, la obra y el hogar, con envío a todo el país.
+				</p>
+			</div>
+			<div class="ts flex flex-col gap-half">
+				<p class="ts type-label-14-strong">Comprar</p>
+				<a class="ts type-copy-14 color-subtle" href="/buscar">Todos los productos</a>
+				<a class="ts type-copy-14 color-subtle" href="/buscar?ofertas=1">Ofertas</a>
+				<a class="ts type-copy-14 color-subtle" href="/buscar?outlet=1">Outlet</a>
+			</div>
+			<div class="ts flex flex-col gap-half">
+				<p class="ts type-label-14-strong">Ayuda</p>
+				<span class="ts type-copy-14 color-subtle">Envíos y retiro en el local</span>
+				<span class="ts type-copy-14 color-subtle">Cambios y devoluciones</span>
+				<span class="ts type-copy-14 color-subtle">Garantía</span>
+			</div>
+			<div class="ts flex flex-col gap-half">
+				<p class="ts type-label-14-strong">Pagás como quieras</p>
+				<span class="ts flex items-center gap-half type-copy-14 color-subtle">
+					<Icon name="credit-card" size={16} /> Mercado Pago, hasta 6 cuotas
+				</span>
+				<span class="ts flex items-center gap-half type-copy-14 color-subtle">
+					<Icon name="landmark" size={16} /> Transferencia bancaria
+				</span>
+				<span class="ts flex items-center gap-half type-copy-14 color-subtle">
+					<Icon name="shield-check" size={16} /> Compra protegida y factura
+				</span>
+			</div>
+		</div>
+	</footer>
+</div>
+
+<CarritoLateral />
+<Toaster />
+
+<style>
+	.hl-sitio {
+		min-height: 100dvh;
+		display: flex;
+		flex-direction: column;
+	}
+	main {
+		flex: 1;
+		width: 100%;
+	}
+	.hl-aviso {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		margin: 0;
+		padding: 6px var(--ts-space-base);
+		background: var(--color-gray-1000);
+		color: var(--color-background-100);
+	}
+	.hl-pie {
+		border-top: 1px solid var(--color-gray-200);
+		background: var(--color-background-100);
+	}
+	.hl-pie-grilla {
+		display: grid;
+		grid-template-columns: 1.4fr repeat(3, 1fr);
+		gap: var(--ts-space-section);
+		max-width: 1280px;
+		margin: 0 auto;
+		padding: var(--ts-space-double) var(--ts-space-base);
+	}
+	.hl-pie a {
+		text-decoration: none;
+	}
+	.hl-pie a:hover {
+		color: var(--color-gray-1000);
+	}
+	@media (max-width: 767px) {
+		.hl-pie-grilla {
+			grid-template-columns: 1fr 1fr;
+		}
+	}
+</style>
