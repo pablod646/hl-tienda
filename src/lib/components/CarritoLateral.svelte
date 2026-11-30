@@ -2,7 +2,8 @@
 	// El carrito se abre como panel lateral al agregar: se ve qué entró sin salir de la página.
 	import { Button, Drawer, EmptyState, NumberInput, Progress } from '@taishods/ui';
 	import { carrito } from '$lib/carrito.svelte';
-	import { ENVIO_GRATIS_DESDE, imagenes } from '$lib/datos';
+	import { imagenes } from '$lib/catalogo.svelte';
+	import { ENVIO_GRATIS_DESDE } from '$lib/datos';
 	import { formatPrecio } from '$lib/precio';
 </script>
 

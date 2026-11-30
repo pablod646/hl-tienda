@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Button, Card, EmptyState, Icon, Input, NumberInput, Progress } from '@taishods/ui';
 	import { carrito } from '$lib/carrito.svelte';
-	import { ENVIO_GRATIS_DESDE, imagenes } from '$lib/datos';
+	import { imagenes } from '$lib/catalogo.svelte';
+	import { ENVIO_GRATIS_DESDE } from '$lib/datos';
 	import { cotizarEnvio, formatPrecio, precioDeNivel, proximoNivel } from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 

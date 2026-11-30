@@ -1,6 +1,7 @@
-// ─── Datos INVENTADOS del prototipo ───
-// Todo lo de acá es de mentira (precios, stock, descripciones): sirve para ver el diseño
-// andando. Cuando exista el esquema `tienda`, esto se reemplaza por la lectura de la base.
+// ─── Tipos del catálogo y datos de EJEMPLO ───
+// El catálogo real lo lee el servidor de la base de HL (src/lib/server/catalogo.ts). Los
+// productos de acá abajo son inventados: se muestran sólo cuando el sitio corre sin base
+// configurada (un diseño nuevo, una vista previa suelta), y el sitio lo avisa arriba.
 
 export type Nivel =
 	/** Desde `desde` unidades, un % menos sobre el precio. */
@@ -13,11 +14,18 @@ export type EstadoOutlet =
 
 export type Producto = {
 	slug: string;
-	/** SKU de HL, con el prefijo interno de la marca (`30-` = Ingco). */
+	/** Código del producto. En los datos de ejemplo trae el prefijo interno de HL (`30-`). */
 	sku: string;
 	marca: string;
 	titulo: string;
+	/** Slug de la categoría. */
 	categoria: string;
+	/** Slug de la subcategoría, si está en una. */
+	sub?: string;
+	/** Fotos reales (direcciones completas). Sin fotos, se usan los dibujos de ejemplo. */
+	imagenes?: string[];
+	videos?: string[];
+	garantia?: string;
 	/** Precio final, con IVA. */
 	precio: number;
 	/** Precio antes de la oferta, si está en oferta. */
@@ -36,36 +44,88 @@ export type Producto = {
 	vendidos: number;
 };
 
-// `subs` son las subcategorías. En el prototipo cada una busca su palabra dentro de la categoría;
-// con la base, salen del árbol de categorías de la tienda.
-export const CATEGORIAS = [
+export type Categoria = {
+	slug: string;
+	nombre: string;
+	/** Ícono de Lucide (uno de los que declara el layout). */
+	icono: string;
+	subs: { slug: string; nombre: string }[];
+};
+
+/** El ícono de una categoría según su nombre: las de la base no traen uno. */
+export function iconoDeCategoria(nombre: string): string {
+	const n = nombre.toLowerCase();
+	if (/el[eé]ctric/.test(n)) return 'drill';
+	if (/manual/.test(n)) return 'hammer';
+	if (/medici|tester/.test(n)) return 'ruler';
+	if (/jard[ií]n|limpieza|riego/.test(n)) return 'droplets';
+	if (/seguridad|protecci/.test(n)) return 'shield-check';
+	if (/caja|organizador|bolso/.test(n)) return 'briefcase-business';
+	if (/accesorio|repuesto/.test(n)) return 'wrench';
+	if (/neum[aá]tic|compresor|taller|industrial/.test(n)) return 'gauge';
+	return 'package';
+}
+
+export const CATEGORIAS_DEMO: Categoria[] = [
 	{
 		slug: 'electricas',
 		nombre: 'Herramientas eléctricas',
 		icono: 'drill',
-		subs: ['Taladros', 'Amoladoras', 'Atornilladores', 'Sierras', 'Lijadoras']
+		subs: [
+			{ slug: 'taladros', nombre: 'Taladros' },
+			{ slug: 'amoladoras', nombre: 'Amoladoras' },
+			{ slug: 'atornilladores', nombre: 'Atornilladores' },
+			{ slug: 'sierras', nombre: 'Sierras' },
+			{ slug: 'lijadoras', nombre: 'Lijadoras' }
+		]
 	},
 	{
 		slug: 'manuales',
 		nombre: 'Herramientas manuales',
 		icono: 'hammer',
-		subs: ['Martillos', 'Llaves', 'Pinzas', 'Destornilladores']
+		subs: [
+			{ slug: 'martillos', nombre: 'Martillos' },
+			{ slug: 'llaves', nombre: 'Llaves' },
+			{ slug: 'pinzas', nombre: 'Pinzas' },
+			{ slug: 'destornilladores', nombre: 'Destornilladores' }
+		]
 	},
-	{ slug: 'medicion', nombre: 'Medición', icono: 'ruler', subs: ['Cintas métricas', 'Niveles'] },
+	{
+		slug: 'medicion',
+		nombre: 'Medición',
+		icono: 'ruler',
+		subs: [
+			{ slug: 'cintas-metricas', nombre: 'Cintas métricas' },
+			{ slug: 'niveles', nombre: 'Niveles' }
+		]
+	},
 	{
 		slug: 'taller',
 		nombre: 'Taller y compresores',
 		icono: 'gauge',
-		subs: ['Compresores', 'Soldadoras', 'Escaleras', 'Cajas de herramientas']
+		subs: [
+			{ slug: 'compresores', nombre: 'Compresores' },
+			{ slug: 'soldadoras', nombre: 'Soldadoras' },
+			{ slug: 'escaleras', nombre: 'Escaleras' },
+			{ slug: 'cajas-de-herramientas', nombre: 'Cajas de herramientas' }
+		]
 	},
 	{
 		slug: 'jardin',
 		nombre: 'Jardín y limpieza',
 		icono: 'droplets',
-		subs: ['Hidrolavadoras', 'Bordeadoras']
+		subs: [
+			{ slug: 'hidrolavadoras', nombre: 'Hidrolavadoras' },
+			{ slug: 'bordeadoras', nombre: 'Bordeadoras' }
+		]
 	},
-	{ slug: 'seguridad', nombre: 'Seguridad', icono: 'shield-check', subs: ['Guantes'] }
-] as const;
+	{
+		slug: 'seguridad',
+		nombre: 'Seguridad',
+		icono: 'shield-check',
+		subs: [{ slug: 'guantes', nombre: 'Guantes' }]
+	}
+];
 
 export const ENVIO_GRATIS_DESDE = 120000;
 export const CUOTAS = 6;
@@ -76,7 +136,7 @@ const base = (potencia: string, garantia = '12 meses'): [string, string][] => [
 	['Origen', 'Importado']
 ];
 
-export const PRODUCTOS: Producto[] = [
+const EJEMPLOS: Producto[] = [
 	{
 		slug: 'taladro-percutor-13mm',
 		sku: '30-id7118-4',
@@ -461,9 +521,17 @@ export const PRODUCTOS: Producto[] = [
 	}
 ];
 
-export const MARCAS = [...new Set(PRODUCTOS.map((p) => p.marca))].sort();
-
-export const imagenes = (p: Producto) => [1, 2, 3].map((n) => `/img/demo/${p.slug}-${n}.svg`);
-
-export const porSlug = (slug: string) => PRODUCTOS.find((p) => p.slug === slug);
-export const categoria = (slug: string) => CATEGORIAS.find((c) => c.slug === slug);
+// A cada ejemplo se le asigna su subcategoría por la primera palabra de su nombre
+// («Taladros» → un título que dice «taladro»).
+const plano = (s: string) =>
+	s
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '');
+export const PRODUCTOS_DEMO: Producto[] = EJEMPLOS.map((p) => {
+	const subs = CATEGORIAS_DEMO.find((c) => c.slug === p.categoria)?.subs ?? [];
+	const sub = subs.find((s) =>
+		plano(p.titulo).includes(plano(s.nombre.split(' ')[0]).replace(/(es|s)$/, ''))
+	);
+	return { ...p, sub: sub?.slug };
+});

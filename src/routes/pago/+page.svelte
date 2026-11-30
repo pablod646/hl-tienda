@@ -4,7 +4,7 @@
 	import { Button, Card, EmptyState, Icon, Input, Note, RadioGroup, Radio } from '@taishods/ui';
 	import Pasos from '$lib/components/Pasos.svelte';
 	import { carrito } from '$lib/carrito.svelte';
-	import { imagenes } from '$lib/datos';
+	import { imagenes } from '$lib/catalogo.svelte';
 	import { cotizarEnvio, formatPrecio } from '$lib/precio';
 
 	const PASOS = ['Tus datos', 'Entrega', 'Pago'];

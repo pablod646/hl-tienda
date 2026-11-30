@@ -4,8 +4,14 @@
 	import Encabezado from '$lib/components/Encabezado.svelte';
 	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
 	import { carrito } from '$lib/carrito.svelte';
+	import { catalogo } from '$lib/catalogo.svelte';
 
-	let { children } = $props();
+	let { data, children } = $props();
+
+	// El catálogo lo trae el servidor: se pone antes de dibujar nada, y de nuevo si cambia.
+	// svelte-ignore state_referenced_locally
+	catalogo.poner(data);
+	$effect.pre(() => catalogo.poner(data));
 
 	$effect(() => carrito.cargar());
 </script>
@@ -19,9 +25,12 @@
 </svelte:head>
 
 <div class="hl-sitio">
-	<p class="hl-aviso ts type-label-12">
-		<Icon name="flask-conical" size={14} /> Prototipo de diseño: productos, precios y stock son inventados.
-	</p>
+	{#if data.demo}
+		<p class="hl-aviso ts type-label-12">
+			<Icon name="flask-conical" size={14} /> Sin base conectada: los productos, precios y stock que se
+			ven son de ejemplo.
+		</p>
+	{/if}
 	<Encabezado />
 	<main class="hl-pagina">
 		{@render children()}

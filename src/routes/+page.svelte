@@ -1,19 +1,22 @@
 <script lang="ts">
 	import { Button, Card, CardGrid, Icon } from '@taishods/ui';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
-	import { CATEGORIAS, ENVIO_GRATIS_DESDE, PRODUCTOS } from '$lib/datos';
+	import { catalogo } from '$lib/catalogo.svelte';
+	import { ENVIO_GRATIS_DESDE, type Producto } from '$lib/datos';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 
-	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check
+	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
 
-	const ofertas = PRODUCTOS.filter((p) => pctOferta(p) && !p.outlet).slice(0, 4);
-	const masVendidos = [...PRODUCTOS]
-		.filter((p) => !p.outlet)
-		.sort((a, b) => b.vendidos - a.vendidos)
-		.slice(0, 8);
-	const mayoristas = PRODUCTOS.filter((p) => p.niveles?.length).slice(0, 4);
-	const outlet = PRODUCTOS.filter((p) => p.outlet || p.liquidacion).slice(0, 4);
-	const cuantos = (slug: string) => PRODUCTOS.filter((p) => p.categoria === slug).length;
+	let normales = $derived(catalogo.productos.filter((p) => !p.outlet));
+	let ofertas = $derived(normales.filter((p) => pctOferta(p)).slice(0, 4));
+	// Con ventas registradas, los más vendidos; si no, lo último que se publicó.
+	let hayVentas = $derived(normales.some((p) => p.vendidos > 0));
+	let destacados = $derived(
+		(hayVentas ? [...normales].sort((a, b) => b.vendidos - a.vendidos) : normales).slice(0, 8)
+	);
+	let mayoristas = $derived(normales.filter((p) => p.niveles?.length).slice(0, 4));
+	let outlet = $derived(catalogo.productos.filter((p) => p.outlet || p.liquidacion).slice(0, 4));
+	const cuantos = (slug: string) => catalogo.productos.filter((p) => p.categoria === slug).length;
 </script>
 
 <div class="ts flex flex-col gap-double">
@@ -66,8 +69,8 @@
 
 	<section class="ts flex flex-col gap-base" aria-labelledby="t-categorias">
 		<h2 id="t-categorias" class="ts type-heading-24">Categorías</h2>
-		<CardGrid min="xs" gap="half">
-			{#each CATEGORIAS as c (c.slug)}
+		<CardGrid columns={{ base: 2, md: 3, lg: 6 }} gap="half">
+			{#each catalogo.categorias as c (c.slug)}
 				<Card href={`/buscar?cat=${c.slug}`} glow padding="md" class="h-full">
 					<div class="ts flex flex-col gap-half">
 						<Icon name={c.icono} size={26} />
@@ -79,24 +82,26 @@
 		</CardGrid>
 	</section>
 
-	{#snippet tira(id: string, titulo: string, bajada: string, href: string, lista: typeof PRODUCTOS)}
-		<section class="ts flex flex-col gap-base" aria-labelledby={id}>
-			<div class="ts flex items-end justify-between gap-base">
-				<div>
-					<h2 {id} class="ts type-heading-24">{titulo}</h2>
-					<p class="ts type-copy-14 color-subtle">{bajada}</p>
+	{#snippet tira(id: string, titulo: string, bajada: string, href: string, lista: Producto[])}
+		{#if lista.length > 0}
+			<section class="ts flex flex-col gap-base" aria-labelledby={id}>
+				<div class="ts flex items-end justify-between gap-base">
+					<div>
+						<h2 {id} class="ts type-heading-24">{titulo}</h2>
+						<p class="ts type-copy-14 color-subtle">{bajada}</p>
+					</div>
+					<Button variant="ghost" {href}>
+						Ver todo
+						{#snippet suffix()}<Icon name="arrow-right" size={16} />{/snippet}
+					</Button>
 				</div>
-				<Button variant="ghost" {href}>
-					Ver todo
-					{#snippet suffix()}<Icon name="arrow-right" size={16} />{/snippet}
-				</Button>
-			</div>
-			<CardGrid min="sm">
-				{#each lista as p (p.slug)}
-					<ProductoCard producto={p} />
-				{/each}
-			</CardGrid>
-		</section>
+				<CardGrid columns={{ base: 2, md: 3, lg: 4 }}>
+					{#each lista as p (p.slug)}
+						<ProductoCard producto={p} />
+					{/each}
+				</CardGrid>
+			</section>
+		{/if}
 	{/snippet}
 
 	{@render tira(
@@ -108,10 +113,10 @@
 	)}
 	{@render tira(
 		't-vendidos',
-		'Los más vendidos',
-		'Lo que más se llevan los que saben.',
-		'/buscar?orden=vendidos',
-		masVendidos
+		hayVentas ? 'Los más vendidos' : 'Recién llegados',
+		hayVentas ? 'Lo que más se llevan los que saben.' : 'Lo último que sumamos al catálogo.',
+		'/buscar',
+		destacados
 	)}
 	{@render tira(
 		't-mayorista',

@@ -2,7 +2,8 @@
 	// La tarjeta de producto es la Card del DS, con el spotlight que sigue al mouse (`glow`) y la
 	// foto con ambilight. Toda la tarjeta es el enlace a la ficha: no lleva botones adentro.
 	import { Badge, Card, CardMedia, Icon } from '@taishods/ui';
-	import { ENVIO_GRATIS_DESDE, imagenes, type Producto } from '$lib/datos';
+	import { imagenes } from '$lib/catalogo.svelte';
+	import { ENVIO_GRATIS_DESDE, type Producto } from '$lib/datos';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 

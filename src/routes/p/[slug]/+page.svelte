@@ -19,7 +19,8 @@
 	import Galeria from '$lib/components/Galeria.svelte';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { carrito } from '$lib/carrito.svelte';
-	import { CUOTAS, ENVIO_GRATIS_DESDE, PRODUCTOS, categoria, imagenes, porSlug } from '$lib/datos';
+	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { CUOTAS, ENVIO_GRATIS_DESDE } from '$lib/datos';
 	import {
 		ahorroDeNivel,
 		cotizarEnvio,
@@ -31,7 +32,7 @@
 	} from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 
-	let p = $derived(porSlug(page.params.slug ?? ''));
+	let p = $derived(catalogo.porSlug(page.params.slug ?? ''));
 
 	let cantidad = $state(1);
 	let cp = $state('');
@@ -51,7 +52,11 @@
 	let envio = $derived(p ? cotizarEnvio(cp, p.peso * cantidad) : null);
 	let gratis = $derived(total >= ENVIO_GRATIS_DESDE);
 	let relacionados = $derived(
-		p ? PRODUCTOS.filter((x) => x.categoria === p.categoria && x.slug !== p.slug).slice(0, 4) : []
+		p
+			? catalogo.productos
+					.filter((x) => x.categoria === p.categoria && x.slug !== p.slug)
+					.slice(0, 4)
+			: []
 	);
 	let enCarrito = $derived(p ? carrito.cantidadDe(p.slug) : 0);
 	let disponible = $derived(p ? Math.max(0, p.stock - enCarrito) : 0);
@@ -84,16 +89,32 @@
 			items={[
 				{ label: 'Inicio', href: '/' },
 				{
-					label: categoria(p.categoria)?.nombre ?? 'Productos',
+					label: catalogo.categoria(p.categoria)?.nombre ?? 'Productos',
 					href: `/buscar?cat=${p.categoria}`
 				},
-				{ label: p.marca, href: `/buscar?marca=${p.marca}` },
+				...(p.sub
+					? [
+							{
+								label: catalogo.sub(p.categoria, p.sub)?.nombre ?? p.sub,
+								href: `/buscar?cat=${p.categoria}&sub=${p.sub}`
+							}
+						]
+					: []),
+				...(p.marca
+					? [{ label: p.marca, href: `/buscar?marca=${encodeURIComponent(p.marca)}` }]
+					: []),
 				{ label: skuPublico(p.sku), active: true }
 			]}
 		/>
 
 		<div class="hl-ficha">
-			<Galeria fotos={imagenes(p)} alt={p.titulo} />
+			<div class="ts flex flex-col gap-base min-w-0">
+				<Galeria fotos={imagenes(p)} alt={p.titulo} />
+				{#each p.videos ?? [] as video (video)}
+					<!-- svelte-ignore a11y_media_has_caption -->
+					<video class="hl-video" src={video} controls preload="metadata" playsinline></video>
+				{/each}
+			</div>
 
 			<div class="ts flex flex-col gap-base min-w-0">
 				<div class="ts flex flex-col gap-half">
@@ -269,7 +290,9 @@
 					<li>
 						<Icon name="shield-check" size={16} /> Garantía {p.outlet
 							? `de ${p.outlet.garantia}`
-							: 'oficial'}
+							: p.garantia
+								? `de ${p.garantia}`
+								: 'oficial'}
 					</li>
 					<li><Icon name="rotate-ccw" size={16} /> 30 días para cambios</li>
 					<li><Icon name="receipt-text" size={16} /> Factura A o B</li>
@@ -310,7 +333,7 @@
 		{#if relacionados.length > 0}
 			<section class="ts flex flex-col gap-base" aria-labelledby="t-rel">
 				<h2 id="t-rel" class="ts type-heading-24">También te puede servir</h2>
-				<CardGrid min="sm">
+				<CardGrid columns={{ base: 2, md: 3, lg: 4 }}>
 					{#each relacionados as r (r.slug)}
 						<ProductoCard producto={r} />
 					{/each}
@@ -426,6 +449,13 @@
 	}
 	.hl-detalle {
 		max-width: 820px;
+	}
+	.hl-video {
+		width: 100%;
+		max-height: 70vh;
+		border-radius: var(--ts-radius-xl);
+		border: 1px solid var(--color-gray-200);
+		background: var(--color-gray-1000);
 	}
 	.hl-specs {
 		display: grid;

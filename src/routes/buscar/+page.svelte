@@ -15,7 +15,8 @@
 		Tag
 	} from '@taishods/ui';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
-	import { CATEGORIAS, ENVIO_GRATIS_DESDE, MARCAS, PRODUCTOS, categoria } from '$lib/datos';
+	import { catalogo } from '$lib/catalogo.svelte';
+	import { ENVIO_GRATIS_DESDE, type Producto } from '$lib/datos';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { buscar } from '$lib/sku';
 
@@ -35,6 +36,7 @@
 	let sp = $derived(page.url.searchParams);
 	let q = $derived(sp.get('q') ?? '');
 	let cat = $derived(sp.get('cat') ?? '');
+	let sub = $derived(sp.get('sub') ?? '');
 	let marcas = $derived(sp.getAll('marca'));
 	let rango = $derived(sp.get('precio') ?? '');
 	let orden = $derived(sp.get('orden') ?? 'relevancia');
@@ -57,12 +59,13 @@
 	const poner = (clave: string, valor: string | null) =>
 		cambiar((p) => (valor ? p.set(clave, valor) : p.delete(clave)));
 
-	let base = $derived(buscar(PRODUCTOS, q));
+	let base = $derived(buscar(catalogo.productos, q));
 	let resultados = $derived.by(() => {
 		const r = RANGOS.find((x) => x.id === rango);
 		const lista = base.filter(
 			(p) =>
 				(!cat || p.categoria === cat) &&
+				(!sub || p.sub === sub) &&
 				(marcas.length === 0 || marcas.includes(p.marca)) &&
 				(!r || (p.precio >= r.min && p.precio < r.max)) &&
 				(!marca('ofertas') || pctOferta(p) !== null) &&
@@ -77,11 +80,21 @@
 	});
 
 	// Cuántos resultados daría cada opción: una opción que da cero se ve, pero apagada.
-	const cuenta = (fn: (p: (typeof PRODUCTOS)[number]) => boolean) => base.filter(fn).length;
+	const cuenta = (fn: (p: Producto) => boolean) => base.filter(fn).length;
 
 	// Lo aplicado, como etiquetas que se quitan con un toque.
 	let aplicados = $derived([
-		...(cat ? [{ texto: categoria(cat)?.nombre ?? cat, quitar: () => poner('cat', null) }] : []),
+		...(cat
+			? [
+					{
+						texto: catalogo.categoria(cat)?.nombre ?? cat,
+						quitar: () => cambiar((p) => (p.delete('cat'), p.delete('sub')))
+					}
+				]
+			: []),
+		...(sub
+			? [{ texto: catalogo.sub(cat, sub)?.nombre ?? sub, quitar: () => poner('sub', null) }]
+			: []),
 		...marcas.map((m) => ({ texto: m, quitar: () => alternar('marca', m) })),
 		...(rango
 			? [
@@ -103,7 +116,7 @@
 		q
 			? `Resultados para «${q}»`
 			: cat
-				? (categoria(cat)?.nombre ?? 'Productos')
+				? (sub && catalogo.sub(cat, sub)?.nombre) || catalogo.categoria(cat)?.nombre || 'Productos'
 				: marca('outlet')
 					? 'Outlet'
 					: marca('ofertas')
@@ -112,7 +125,9 @@
 	);
 	let migas = $derived([
 		{ label: 'Inicio', href: '/' },
-		...(cat && q ? [{ label: categoria(cat)?.nombre ?? cat, href: `/buscar?cat=${cat}` }] : []),
+		...(cat && q
+			? [{ label: catalogo.categoria(cat)?.nombre ?? cat, href: `/buscar?cat=${cat}` }]
+			: []),
 		{ label: titulo, active: true }
 	]);
 
@@ -125,7 +140,7 @@
 	<div class="ts flex flex-col gap-section">
 		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Categoría</legend>
-			{#each CATEGORIAS as c (c.slug)}
+			{#each catalogo.categorias as c (c.slug)}
 				{@const n = cuenta((p) => p.categoria === c.slug)}
 				<button
 					type="button"
@@ -141,7 +156,7 @@
 
 		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Marca</legend>
-			{#each MARCAS as m (m)}
+			{#each catalogo.marcas as m (m)}
 				<Checkbox
 					label={`${m} (${cuenta((p) => p.marca === m)})`}
 					checked={marcas.includes(m)}

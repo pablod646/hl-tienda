@@ -3,12 +3,12 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Badge, Button, Drawer, Icon, Input } from '@taishods/ui';
-	import { CATEGORIAS, PRODUCTOS, imagenes } from '$lib/datos';
+	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
 	import { buscar, skuPublico } from '$lib/sku';
 
-	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check
+	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
 
 	let consulta = $state(page.url.searchParams.get('q') ?? '');
 	let foco = $state(false);
@@ -31,11 +31,13 @@
 	}
 
 	let sugeridos = $derived(
-		consulta.trim().length >= 2 ? buscar(PRODUCTOS, consulta).slice(0, 5) : []
+		consulta.trim().length >= 2 ? buscar(catalogo.productos, consulta).slice(0, 5) : []
 	);
 	let categoriasSugeridas = $derived(
 		consulta.trim().length >= 2
-			? CATEGORIAS.filter((c) => c.nombre.toLowerCase().includes(consulta.trim().toLowerCase()))
+			? catalogo.categorias.filter((c) =>
+					c.nombre.toLowerCase().includes(consulta.trim().toLowerCase())
+				)
 			: []
 	);
 	let abierto = $derived(foco && consulta.trim().length >= 2);
@@ -143,7 +145,7 @@
 	</div>
 
 	<nav class="hl-categorias" aria-label="Categorías">
-		{#each CATEGORIAS as c (c.slug)}
+		{#each catalogo.categorias as c (c.slug)}
 			<a
 				href={`/buscar?cat=${c.slug}`}
 				class="hl-categoria"
@@ -166,7 +168,7 @@
 
 <Drawer bind:open={menuAbierto} side="left" size="sm" title="Categorías">
 	<nav class="hl-menu-lista" aria-label="Categorías">
-		{#each CATEGORIAS as c (c.slug)}
+		{#each catalogo.categorias as c (c.slug)}
 			<a
 				href={`/buscar?cat=${c.slug}`}
 				class="hl-menu-item"
