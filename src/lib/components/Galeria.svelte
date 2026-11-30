@@ -8,14 +8,6 @@
 
 	let actual = $state(0);
 	let zoom = $state(false);
-	let origen = $state('50% 50%');
-	let marco = $state<HTMLDivElement | null>(null);
-
-	function mover(e: PointerEvent) {
-		if (e.pointerType !== 'mouse' || !marco) return;
-		const r = marco.getBoundingClientRect();
-		origen = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
-	}
 
 	const ir = (n: number) => (actual = (n + fotos.length) % fotos.length);
 
@@ -55,10 +47,8 @@
 	<Card glow padding="xs" class="hl-principal">
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 		<div
-			bind:this={marco}
 			class="hl-marco"
 			class:zoom
-			style:--hl-origen={origen}
 			role="group"
 			aria-roledescription="carrusel"
 			aria-label={`${alt}: foto ${actual + 1} de ${fotos.length}`}
@@ -66,7 +56,6 @@
 			onkeydown={tecla}
 			onpointerenter={(e) => (zoom = e.pointerType === 'mouse')}
 			onpointerleave={() => (zoom = false)}
-			onpointermove={mover}
 			onpointerdown={(e) => e.pointerType !== 'mouse' && (inicioX = e.clientX)}
 			onpointerup={soltar}
 		>
@@ -130,7 +119,10 @@
 	/* El zoom agranda sólo la foto nítida (la última imagen del CardMedia), no el ambilight. */
 	.hl-marco :global(img:last-of-type) {
 		transition: transform 0.2s ease-out;
-		transform-origin: var(--hl-origen);
+		/* La posición del puntero ya la escribe la Card del DS para su spotlight (relativa a la
+		   tarjeta): el zoom la reutiliza, descontando el borde y el relleno de la tarjeta. */
+		transform-origin: calc(var(--ts-spotlight-x, 50%) - var(--ts-card-padding, 8px) - 1px)
+			calc(var(--ts-spotlight-y, 50%) - var(--ts-card-padding, 8px) - 1px);
 	}
 	.hl-marco.zoom {
 		cursor: zoom-in;

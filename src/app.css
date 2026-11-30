@@ -20,3 +20,8 @@ html {
 	margin: 0 auto;
 	padding: var(--ts-space-section) var(--ts-space-base);
 }
+
+/* El contenedor de SvelteKit no ocupa lugar propio (como clase, no como style en línea). */
+.hl-raiz {
+	display: contents;
+}
