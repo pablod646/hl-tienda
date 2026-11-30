@@ -36,13 +36,35 @@ export type Producto = {
 	vendidos: number;
 };
 
+// `subs` son las subcategorías. En el prototipo cada una busca su palabra dentro de la categoría;
+// con la base, salen del árbol de categorías de la tienda.
 export const CATEGORIAS = [
-	{ slug: 'electricas', nombre: 'Herramientas eléctricas', icono: 'drill' },
-	{ slug: 'manuales', nombre: 'Herramientas manuales', icono: 'hammer' },
-	{ slug: 'medicion', nombre: 'Medición', icono: 'ruler' },
-	{ slug: 'taller', nombre: 'Taller y compresores', icono: 'gauge' },
-	{ slug: 'jardin', nombre: 'Jardín y limpieza', icono: 'droplets' },
-	{ slug: 'seguridad', nombre: 'Seguridad', icono: 'shield-check' }
+	{
+		slug: 'electricas',
+		nombre: 'Herramientas eléctricas',
+		icono: 'drill',
+		subs: ['Taladros', 'Amoladoras', 'Atornilladores', 'Sierras', 'Lijadoras']
+	},
+	{
+		slug: 'manuales',
+		nombre: 'Herramientas manuales',
+		icono: 'hammer',
+		subs: ['Martillos', 'Llaves', 'Pinzas', 'Destornilladores']
+	},
+	{ slug: 'medicion', nombre: 'Medición', icono: 'ruler', subs: ['Cintas métricas', 'Niveles'] },
+	{
+		slug: 'taller',
+		nombre: 'Taller y compresores',
+		icono: 'gauge',
+		subs: ['Compresores', 'Soldadoras', 'Escaleras', 'Cajas de herramientas']
+	},
+	{
+		slug: 'jardin',
+		nombre: 'Jardín y limpieza',
+		icono: 'droplets',
+		subs: ['Hidrolavadoras', 'Bordeadoras']
+	},
+	{ slug: 'seguridad', nombre: 'Seguridad', icono: 'shield-check', subs: ['Guantes'] }
 ] as const;
 
 export const ENVIO_GRATIS_DESDE = 120000;

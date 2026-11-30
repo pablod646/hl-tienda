@@ -152,6 +152,13 @@
 				{c.nombre}
 			</a>
 		{/each}
+		<a
+			href="/categorias"
+			class="hl-categoria"
+			aria-current={page.url.pathname === '/categorias' ? 'page' : undefined}
+		>
+			Más categorías
+		</a>
 		<a href="/buscar?ofertas=1" class="hl-categoria hl-destacada">Ofertas</a>
 		<a href="/buscar?outlet=1" class="hl-categoria hl-destacada">Outlet</a>
 	</nav>
@@ -187,6 +194,11 @@
 		>
 			<Icon name="tag" size={20} />
 			<span class="ts type-copy-16 flex-1">Outlet</span>
+			<Icon name="chevron-right" size={16} />
+		</a>
+		<a href="/categorias" class="hl-menu-item" onclick={() => (menuAbierto = false)}>
+			<Icon name="list-tree" size={20} />
+			<span class="ts type-copy-16 flex-1">Todas las categorías</span>
 			<Icon name="chevron-right" size={16} />
 		</a>
 		<a href="/buscar" class="hl-menu-item" onclick={() => (menuAbierto = false)}>
