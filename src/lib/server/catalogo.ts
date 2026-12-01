@@ -18,13 +18,24 @@ import {
 	type Producto
 } from '$lib/datos';
 
-export type Catalogo = { productos: Producto[]; categorias: Categoria[]; demo: boolean };
+export type Catalogo = {
+	productos: Producto[];
+	categorias: Categoria[];
+	demo: boolean;
+	/** % del cargo por pagar con Mercado Pago: lo que se ahorra quien transfiere. */
+	pagoMpPct: number;
+};
 
 // El catálogo cambia poco: se guarda un minuto para no pedirlo en cada pantalla.
 const DURA_MS = 60_000;
 let guardado: { hasta: number; valor: Catalogo } | null = null;
 
-const DEMO: Catalogo = { productos: PRODUCTOS_DEMO, categorias: CATEGORIAS_DEMO, demo: true };
+const DEMO: Catalogo = {
+	productos: PRODUCTOS_DEMO,
+	categorias: CATEGORIAS_DEMO,
+	demo: true,
+	pagoMpPct: 0
+};
 
 async function leer<T>(
 	base: string,
@@ -72,41 +83,71 @@ export async function leerCatalogo(): Promise<Catalogo> {
 					.map((h) => ({ slug: h.slug, nombre: h.nombre }))
 			}));
 
-		const productos: Producto[] = filas.map((f) => ({
-			slug: f.slug,
-			sku: f.codigo ?? '',
-			marca: f.marca ?? '',
-			titulo: f.titulo,
-			// Una publicación puede estar en una categoría o en una subcategoría.
-			categoria: f.categoria_madre_slug ?? f.categoria_slug ?? '',
-			sub: f.categoria_madre_slug ? f.categoria_slug : undefined,
-			precio: Number(f.precio),
-			niveles: (f.niveles as any[]).map((n): Nivel =>
-				n.tipo === 'precio'
-					? { desde: n.desde, precio: Number(n.valor) }
-					: { desde: n.desde, pct: Number(n.valor) }
-			),
-			stock: f.stock ?? 0,
-			peso: Number(f.peso_kg ?? 1),
-			resumen: f.resumen ?? '',
-			descripcion: String(f.descripcion ?? '')
-				.split(/\n{2,}/)
-				.map((p) => p.trim())
-				.filter(Boolean),
-			specs: (f.ficha ?? []) as [string, string][],
-			imagenes: (f.fotos as any[]).map((m) => foto(m.ruta)),
-			videos: (f.videos as string[]).map(foto),
-			garantia: f.garantia ?? undefined,
-			liquidacion: !!f.liquidacion,
-			outlet:
-				f.tipo === 'outlet' && f.outlet_estado
-					? { estado: f.outlet_estado, detalle: f.outlet_detalle ?? '', garantia: f.garantia ?? '' }
-					: undefined,
-			vendidos: 0
-		}));
+		// En HL se carga el precio LIMPIO (contado o transferencia). El precio principal del sitio
+		// es el de pagar con Mercado Pago: el limpio más ese cargo, calculado para que a HL le
+		// quede el limpio. Es la misma cuenta que `precioConMercadoPago` de HL.
+		const pagoMpPct = Number(filas[0]?.pago_mp_pct ?? 0) || 0;
+		const queda = 1 - pagoMpPct / 100;
+		const conMp = (limpio: number) => (queda > 0.01 ? Math.round(limpio / queda) : limpio);
 
-		guardado = { hasta: Date.now() + DURA_MS, valor: { productos, categorias, demo: false } };
-		return guardado.valor;
+		const productos: Producto[] = filas.map((f) => {
+			const precio = conMp(Number(f.precio));
+			// El tachado: nuestra publicación de ML más cara, sin descuento. Sólo si es mayor.
+			const ml = Number(f.precio_ml ?? 0);
+			return {
+				...producto(f),
+				precio,
+				precioAnterior: ml > precio ? ml : undefined,
+				niveles: (f.niveles as any[]).map((n): Nivel =>
+					n.tipo === 'precio'
+						? { desde: n.desde, precio: conMp(Number(n.valor)) }
+						: { desde: n.desde, pct: Number(n.valor) }
+				)
+			};
+		});
+
+		const valor: Catalogo = { productos, categorias, demo: false, pagoMpPct };
+		guardado = { hasta: Date.now() + DURA_MS, valor };
+		return valor;
+
+		function producto(f: any): Producto {
+			return {
+				slug: f.slug,
+				sku: f.codigo ?? '',
+				marca: f.marca ?? '',
+				titulo: f.titulo,
+				// Una publicación puede estar en una categoría o en una subcategoría.
+				categoria: f.categoria_madre_slug ?? f.categoria_slug ?? '',
+				sub: f.categoria_madre_slug ? f.categoria_slug : undefined,
+				precio: Number(f.precio),
+				niveles: (f.niveles as any[]).map((n): Nivel =>
+					n.tipo === 'precio'
+						? { desde: n.desde, precio: Number(n.valor) }
+						: { desde: n.desde, pct: Number(n.valor) }
+				),
+				stock: f.stock ?? 0,
+				peso: Number(f.peso_kg ?? 1),
+				resumen: f.resumen ?? '',
+				descripcion: String(f.descripcion ?? '')
+					.split(/\n{2,}/)
+					.map((p) => p.trim())
+					.filter(Boolean),
+				specs: (f.ficha ?? []) as [string, string][],
+				imagenes: (f.fotos as any[]).map((m) => foto(m.ruta)),
+				videos: (f.videos as string[]).map(foto),
+				garantia: f.garantia ?? undefined,
+				liquidacion: !!f.liquidacion,
+				outlet:
+					f.tipo === 'outlet' && f.outlet_estado
+						? {
+								estado: f.outlet_estado,
+								detalle: f.outlet_detalle ?? '',
+								garantia: f.garantia ?? ''
+							}
+						: undefined,
+				vendidos: 0
+			};
+		}
 	} catch (err) {
 		console.error('[catalogo] no se pudo leer de la base:', err);
 		// Si ya había uno leído, sirve aunque esté viejo: mejor que mostrar datos inventados.

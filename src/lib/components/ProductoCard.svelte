@@ -2,9 +2,9 @@
 	// La tarjeta de producto es la Card del DS, con el spotlight que sigue al mouse (`glow`) y la
 	// foto con ambilight. Toda la tarjeta es el enlace a la ficha: no lleva botones adentro.
 	import { Badge, Card, CardMedia, Icon } from '@taishods/ui';
-	import { imagenes } from '$lib/catalogo.svelte';
+	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { ENVIO_GRATIS_DESDE, type Producto } from '$lib/datos';
-	import { formatPrecio, pctOferta } from '$lib/precio';
+	import { conTransferencia, formatPrecio, pctOferta } from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 
 	let { producto: p }: { producto: Producto } = $props();
@@ -33,10 +33,16 @@
 		<p class="ts type-label-12 color-subtle">{p.marca} · {skuPublico(p.sku)}</p>
 		<h3 class="ts type-copy-14 hl-dos-lineas">{p.titulo}</h3>
 
-		<div class="ts flex items-baseline flex-wrap gap-quarter">
-			<span class="ts type-heading-20">{formatPrecio(p.precio)}</span>
+		<!-- Tres precios: el anterior tachado, el de la tienda en grande y el de transferencia. -->
+		<div class="ts flex flex-col">
 			{#if oferta && p.precioAnterior}
-				<s class="ts type-copy-14 color-subtle">{formatPrecio(p.precioAnterior)}</s>
+				<s class="ts type-copy-12 color-subtle">{formatPrecio(p.precioAnterior)}</s>
+			{/if}
+			<span class="ts type-heading-20">{formatPrecio(p.precio)}</span>
+			{#if catalogo.pagoMpPct > 0}
+				<span class="ts type-label-12 color-success-900">
+					{formatPrecio(conTransferencia(p.precio, catalogo.pagoMpPct))} con transferencia
+				</span>
 			{/if}
 		</div>
 

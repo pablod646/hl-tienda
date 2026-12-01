@@ -4,8 +4,8 @@
 	import { Button, Card, EmptyState, Icon, Input, Note, RadioGroup, Radio } from '@taishods/ui';
 	import Pasos from '$lib/components/Pasos.svelte';
 	import { carrito } from '$lib/carrito.svelte';
-	import { imagenes } from '$lib/catalogo.svelte';
-	import { cotizarEnvio, formatPrecio } from '$lib/precio';
+	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { conTransferencia, cotizarEnvio, formatPrecio } from '$lib/precio';
 
 	const PASOS = ['Tus datos', 'Entrega', 'Pago'];
 	let paso = $state(0);
@@ -25,8 +25,13 @@
 	let costoEnvio = $derived(
 		entrega === 'retiro' || carrito.envioGratis ? 0 : (envio?.costo ?? null)
 	);
-	// Transferencia: 5 % menos, como incentivo (regla inventada para el prototipo).
-	let dtoPago = $derived(pago === 'transferencia' ? Math.round(carrito.subtotal * 0.05) : 0);
+	// Los precios del sitio son los de Mercado Pago. Quien transfiere no paga ese cargo: se le
+	// descuenta sobre productos más envío (el % sale de Tienda → Cargos y márgenes, en HL).
+	let baseDto = $derived(carrito.subtotal + (costoEnvio ?? 0));
+	let dtoPago = $derived(
+		pago === 'transferencia' ? baseDto - conTransferencia(baseDto, catalogo.pagoMpPct) : 0
+	);
+	let pctTexto = $derived(catalogo.pagoMpPct.toLocaleString('es-AR', { maximumFractionDigits: 2 }));
 	let total = $derived(carrito.subtotal - dtoPago + (costoEnvio ?? 0));
 
 	const emailOk = $derived(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()));
@@ -193,7 +198,9 @@
 								<Radio
 									value="transferencia"
 									label="Transferencia bancaria"
-									description="5 % de descuento. Reservamos tu pedido por 48 horas."
+									description={catalogo.pagoMpPct > 0
+										? `${pctTexto} % menos. Reservamos tu pedido por 48 horas.`
+										: 'Reservamos tu pedido por 48 horas.'}
 								/>
 							</RadioGroup>
 							<Note variant="info">

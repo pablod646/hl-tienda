@@ -23,6 +23,7 @@
 	import { CUOTAS, ENVIO_GRATIS_DESDE } from '$lib/datos';
 	import {
 		ahorroDeNivel,
+		conTransferencia,
 		cotizarEnvio,
 		formatPrecio,
 		pctOferta,
@@ -198,8 +199,19 @@
 							</span>
 						{/if}
 					</div>
+					{#if catalogo.pagoMpPct > 0}
+						<p class="ts flex items-baseline flex-wrap gap-quarter">
+							<span class="ts type-heading-20 color-success-900">
+								{formatPrecio(conTransferencia(unitario, catalogo.pagoMpPct))}
+							</span>
+							<span class="ts type-copy-14 color-success-900">
+								al contado o por transferencia
+							</span>
+						</p>
+					{/if}
 					<p class="ts type-copy-14 color-subtle">
-						Hasta {CUOTAS} cuotas de {formatPrecio(unitario / CUOTAS)} · precio final con IVA
+						Hasta {CUOTAS} cuotas de {formatPrecio(unitario / CUOTAS)} con Mercado Pago · precio final
+						con IVA
 					</p>
 				</div>
 

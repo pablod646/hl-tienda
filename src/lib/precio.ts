@@ -43,6 +43,15 @@ export function pctOferta(p: Pick<Producto, 'precio' | 'precioAnterior'>): numbe
 	return Math.round((1 - p.precio / p.precioAnterior) * 100);
 }
 
+/**
+ * Lo que se paga al contado o por transferencia: el precio del sitio (el de Mercado Pago) sin
+ * el cargo de ese pago. `pct` es `catalogo.pagoMpPct`; aplicado al precio principal devuelve
+ * exactamente el precio limpio que se cargó en HL.
+ */
+export function conTransferencia(monto: number, pct: number): number {
+	return Math.round(monto * (1 - pct / 100));
+}
+
 /** Costo de envío INVENTADO para el prototipo: por peso y por zona del código postal. */
 export function cotizarEnvio(cp: string, kilos: number): { costo: number; dias: string } | null {
 	const n = Number(cp.replace(/\D/g, ''));

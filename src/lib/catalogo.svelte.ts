@@ -12,7 +12,11 @@ class Catalogo {
 
 	marcas = $derived([...new Set(this.productos.map((p) => p.marca).filter(Boolean))].sort());
 
-	poner(d: { productos: Producto[]; categorias: Categoria[]; demo: boolean }) {
+	/** % que se ahorra pagando al contado o por transferencia (el cargo de Mercado Pago). */
+	pagoMpPct = $state(0);
+
+	poner(d: { productos: Producto[]; categorias: Categoria[]; demo: boolean; pagoMpPct?: number }) {
+		this.pagoMpPct = d.pagoMpPct ?? 0;
 		this.productos = d.productos;
 		this.categorias = d.categorias;
 		this.demo = d.demo;
