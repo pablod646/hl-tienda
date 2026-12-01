@@ -1,10 +1,6 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
-	"redirects": [
-		{
-			"source": "/(.*)",
-			"destination": "https://www.mercadolibre.com.ar/tienda/herramientas-litoral",
-			"permanent": true
-		}
-	]
+	"framework": null,
+	"outputDirectory": "public",
+	"rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

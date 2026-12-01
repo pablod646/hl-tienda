@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Herramientas Litoral · Estamos armando nuestra tienda</title>
+		<meta
+			name="description"
+			content="Muy pronto vas a poder comprar directo en la tienda de Herramientas Litoral. Mientras tanto, encontrás todo nuestro catálogo en nuestra tienda oficial de Mercado Libre."
+		/>
+		<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/og.png" />
+		<link
+			rel="preload"
+			href="/fonts/geist-sans-latin-700-normal.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+
+		<meta property="og:type" content="website" />
+		<meta property="og:locale" content="es_AR" />
+		<meta property="og:site_name" content="Herramientas Litoral" />
+		<meta property="og:title" content="Estamos armando nuestra tienda" />
+		<meta
+			property="og:description"
+			content="Mientras tanto, encontrás todo nuestro catálogo en nuestra tienda oficial de Mercado Libre."
+		/>
+		<meta property="og:image" content="/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta name="twitter:card" content="summary_large_image" />
+
+		<style>
+			@font-face {
+				font-family: 'Geist Sans';
+				font-style: normal;
+				font-weight: 400;
+				font-display: swap;
+				src: url('/fonts/geist-sans-latin-400-normal.woff2') format('woff2');
+			}
+			@font-face {
+				font-family: 'Geist Sans';
+				font-style: normal;
+				font-weight: 500;
+				font-display: swap;
+				src: url('/fonts/geist-sans-latin-500-normal.woff2') format('woff2');
+			}
+			@font-face {
+				font-family: 'Geist Sans';
+				font-style: normal;
+				font-weight: 700;
+				font-display: swap;
+				src: url('/fonts/geist-sans-latin-700-normal.woff2') format('woff2');
+			}
+
+			/* Los colores de HL: el rojo y el gris del logo, el ámbar del tema (accent) y el
+			   primario casi negro de los botones. */
+			:root {
+				color-scheme: light dark;
+				--fondo: #fafafa;
+				--texto: #0a0a0a;
+				--texto-suave: #525252;
+				--linea: rgb(0 0 0 / 0.06);
+				--primario: oklch(0.15 0 0);
+				--primario-texto: #fafafa;
+				--primario-hover: oklch(0.28 0 0);
+				--anillo: rgb(0 0 0 / 0.35);
+				--ambar: #f59e0b;
+				--rojo: #f92029;
+				--gris: #545454;
+				--sombra-logo: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.18);
+				--borde-logo: rgb(0 0 0 / 0.06);
+				--chip: rgb(245 158 11 / 0.12);
+				--chip-texto: #92400e;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--fondo: #0a0a0a;
+					--texto: #ededed;
+					--texto-suave: #a3a3a3;
+					--linea: rgb(255 255 255 / 0.06);
+					--primario: #ededed;
+					--primario-texto: #0a0a0a;
+					--primario-hover: #ffffff;
+					--anillo: rgb(255 255 255 / 0.5);
+					--sombra-logo: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 40px -8px rgb(0 0 0 / 0.8);
+					--borde-logo: transparent;
+					--chip: rgb(245 158 11 / 0.14);
+					--chip-texto: #fbbf24;
+				}
+			}
+
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+			}
+			html,
+			body {
+				margin: 0;
+				min-height: 100%;
+			}
+			body {
+				min-height: 100dvh;
+				display: flex;
+				flex-direction: column;
+				background: var(--fondo);
+				color: var(--texto);
+				font-family:
+					'Geist Sans',
+					ui-sans-serif,
+					system-ui,
+					-apple-system,
+					'Segoe UI',
+					sans-serif;
+				-webkit-font-smoothing: antialiased;
+				text-rendering: optimizeLegibility;
+				overflow-x: hidden;
+			}
+
+			/* Cinta de obra arriba de todo. */
+			.cinta {
+				height: 6px;
+				flex: none;
+				background: repeating-linear-gradient(
+					-45deg,
+					var(--ambar) 0 12px,
+					#171717 12px 24px
+				);
+				background-size: 34px 100%;
+				animation: cinta 1.6s linear infinite;
+			}
+			@keyframes cinta {
+				to {
+					background-position: 34px 0;
+				}
+			}
+
+			/* Cuadrícula de plano, que se desvanece hacia los bordes. */
+			.plano {
+				position: fixed;
+				inset: 0;
+				z-index: -1;
+				pointer-events: none;
+				background-image:
+					linear-gradient(var(--linea) 1px, transparent 1px),
+					linear-gradient(90deg, var(--linea) 1px, transparent 1px);
+				background-size: 40px 40px;
+				background-position: center center;
+				-webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 30%, transparent 100%);
+				mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 30%, transparent 100%);
+			}
+
+			main {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				text-align: center;
+				padding: 48px 16px 32px;
+				width: 100%;
+				max-width: 600px;
+				margin: 0 auto;
+			}
+
+			/* El logo se arma: la mitad roja baja, la gris sube, y encajan. */
+			.logo {
+				width: 104px;
+				height: 104px;
+				border-radius: 24px;
+				background: #fff;
+				border: 1px solid var(--borde-logo);
+				box-shadow: var(--sombra-logo);
+				display: grid;
+				place-items: center;
+				margin-bottom: 32px;
+				animation: aparecer 0.5s ease-out both;
+			}
+			.logo svg {
+				width: 76px;
+				height: 76px;
+				overflow: visible;
+			}
+			.mitad {
+				transform-box: fill-box;
+			}
+			.mitad-roja {
+				fill: var(--rojo);
+				animation: bajar 0.9s cubic-bezier(0.22, 1.4, 0.36, 1) 0.25s both;
+			}
+			.mitad-gris {
+				fill: var(--gris);
+				animation: subir 0.9s cubic-bezier(0.22, 1.4, 0.36, 1) 0.4s both;
+			}
+			@keyframes bajar {
+				from {
+					transform: translateY(-70%) rotate(-8deg);
+					opacity: 0;
+				}
+				to {
+					transform: none;
+					opacity: 1;
+				}
+			}
+			@keyframes subir {
+				from {
+					transform: translateY(70%) rotate(8deg);
+					opacity: 0;
+				}
+				to {
+					transform: none;
+					opacity: 1;
+				}
+			}
+
+			.chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 8px;
+				padding: 6px 12px;
+				border-radius: 999px;
+				background: var(--chip);
+				color: var(--chip-texto);
+				font-size: 13px;
+				font-weight: 500;
+				letter-spacing: 0.01em;
+				margin: 0 0 20px;
+			}
+			.chip::before {
+				content: '';
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				background: var(--ambar);
+				box-shadow: 0 0 0 0 rgb(245 158 11 / 0.6);
+				animation: latido 2s ease-out infinite;
+			}
+			@keyframes latido {
+				70% {
+					box-shadow: 0 0 0 8px rgb(245 158 11 / 0);
+				}
+				100% {
+					box-shadow: 0 0 0 0 rgb(245 158 11 / 0);
+				}
+			}
+
+			h1 {
+				margin: 0;
+				font-size: clamp(2rem, 7vw, 3.25rem);
+				line-height: 1.05;
+				font-weight: 700;
+				letter-spacing: -0.035em;
+				text-wrap: balance;
+			}
+			.bajada {
+				margin: 20px 0 0;
+				max-width: 460px;
+				font-size: clamp(1rem, 2.6vw, 1.125rem);
+				line-height: 1.55;
+				color: var(--texto-suave);
+				text-wrap: pretty;
+			}
+
+			.boton {
+				margin-top: 36px;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				gap: 10px;
+				min-height: 52px;
+				padding: 0 24px;
+				border-radius: 12px;
+				background: var(--primario);
+				color: var(--primario-texto);
+				font-size: 16px;
+				font-weight: 500;
+				text-decoration: none;
+				transition:
+					background-color 0.15s ease,
+					transform 0.15s ease;
+			}
+			.boton svg {
+				width: 18px;
+				height: 18px;
+				flex: none;
+				transition: transform 0.2s ease;
+			}
+			@media (hover: hover) {
+				.boton:hover {
+					background: var(--primario-hover);
+				}
+				.boton:hover svg {
+					transform: translateX(3px);
+				}
+			}
+			.boton:active {
+				transform: scale(0.98);
+			}
+			.boton:focus-visible {
+				outline: 2px solid var(--anillo);
+				outline-offset: 3px;
+			}
+
+			footer {
+				flex: none;
+				padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+				text-align: center;
+				font-size: 13px;
+				color: var(--texto-suave);
+			}
+
+			/* Entrada escalonada del texto, después de que el logo encaja. */
+			.entra {
+				animation: aparecer 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+			}
+			.entra-1 {
+				animation-delay: 0.75s;
+			}
+			.entra-2 {
+				animation-delay: 0.85s;
+			}
+			.entra-3 {
+				animation-delay: 0.95s;
+			}
+			.entra-4 {
+				animation-delay: 1.05s;
+			}
+			@keyframes aparecer {
+				from {
+					opacity: 0;
+					transform: translateY(8px);
+				}
+				to {
+					opacity: 1;
+					transform: none;
+				}
+			}
+
+			@media (max-width: 480px) {
+				main {
+					padding-top: 32px;
+				}
+				.boton {
+					width: 100%;
+				}
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				*,
+				*::before,
+				*::after {
+					animation: none !important;
+					transition: none !important;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="cinta" aria-hidden="true"></div>
+		<div class="plano" aria-hidden="true"></div>
+
+		<main>
+			<div class="logo">
+				<svg viewBox="162 75 1037 1211" role="img" aria-label="Herramientas Litoral">
+					<path
+						class="mitad mitad-roja"
+						d="M1199 376.193V680.582H601.407L685.294 531.983H974.975C921.145 422.883 808.789 347.832 678.902 347.832C546.338 347.832 432.034 426.009 379.575 538.773H162V376.193L680.5 75L1199 376.193Z"
+					/>
+					<path
+						class="mitad mitad-gris"
+						d="M1199 984.77V680.583H601.407L685.294 829.181H974.927C921.078 938.157 808.75 1013.11 678.902 1013.11C546.338 1013.11 432.034 934.988 379.575 822.298H162V984.77L680.5 1285.77L1199 984.77Z"
+					/>
+				</svg>
+			</div>
+
+			<p class="chip entra entra-1">En construcción</p>
+			<h1 class="entra entra-2">Estamos armando nuestra tienda</h1>
+			<p class="bajada entra entra-3">
+				Muy pronto vas a poder comprar directo acá. Mientras tanto, encontrás todo nuestro catálogo
+				en nuestra tienda oficial de Mercado Libre.
+			</p>
+			<a
+				class="boton entra entra-4"
+				href="https://www.mercadolibre.com.ar/tienda/herramientas-litoral"
+			>
+				Ir a la tienda en Mercado Libre
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14" />
+					<path d="m12 5 7 7-7 7" />
+				</svg>
+			</a>
+		</main>
+
+		<footer>Herramientas Litoral</footer>
+	</body>
+</html>
