@@ -21,7 +21,9 @@
 	let oferta = $derived(pctOferta(p));
 	let primerNivel = $derived([...(p.niveles ?? [])].sort((a, b) => a.desde - b.desde)[0]);
 
-	let fotos = $derived(imagenes(p));
+	// En la tarjeta, la principal y las cuatro siguientes: el resto se ve en la ficha.
+	const MAX_FOTOS = 5;
+	let fotos = $derived(imagenes(p).slice(0, MAX_FOTOS));
 	let actual = $state(0);
 	let pedidas = $state<Record<string, true>>({});
 	let activa = $state(false);
