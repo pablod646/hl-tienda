@@ -30,7 +30,7 @@
 		"vite": "^8.0.16"
 	},
 	"dependencies": {
-		"@taishods/core": "file:vendor/taishods-core-0.17.5.tgz",
-		"@taishods/ui": "file:vendor/taishods-ui-0.17.5.tgz"
+		"@taishods/core": "file:vendor/taishods-core-0.18.0.tgz",
+		"@taishods/ui": "file:vendor/taishods-ui-0.18.0.tgz"
 	}
 }
