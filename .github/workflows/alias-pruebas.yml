@@ -1,0 +1,76 @@
+# Mueve el alias fijo de la tienda de pruebas (hl-tienda-pruebas.vercel.app) al último preview
+# que terminó bien. HL abre «Ver en el sitio» contra esa dirección (su variable
+# PUBLIC_TIENDA_URL del entorno Preview) y la dirección de cada deploy de Vercel cambia en cada
+# push: sin esto había que cambiar la variable a mano. Es el mismo mecanismo que el «Alias de
+# pruebas de ML» del repo hl.
+#
+# Lo dispara el aviso de deploy que Vercel le manda a GitHub (deployment_status). GitHub corre
+# este archivo desde la rama por defecto: por eso vive en `main` aunque los previews sean de
+# otras ramas. Si hay dos ramas abiertas, el alias queda en la última que se deployó.
+name: Alias de la tienda de pruebas
+
+on:
+  deployment_status:
+
+concurrency:
+  group: alias-tienda-pruebas
+  cancel-in-progress: true
+
+jobs:
+  alias:
+    name: Apuntar hl-tienda-pruebas al preview
+    # Sólo previews de Vercel que terminaron bien; producción nunca.
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      contains(github.event.deployment.environment, 'Preview')
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # Equipo de Vercel del proyecto (no es secreto: figura en las URL de los deploys).
+      VERCEL_SCOPE: team_9PNHiGoRqYXE9v8vpdvzjhUN
+      ALIAS: hl-tienda-pruebas.vercel.app
+      DEPLOY_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+      # Por variable y no interpolado en el script: el nombre de una rama no se ejecuta.
+      RAMA: ${{ github.event.deployment.ref }}
+    steps:
+      - name: Mover el alias
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::Falta el secret VERCEL_TOKEN: el alias no se movió."
+            exit 0
+          fi
+          if [ -z "$DEPLOY_URL" ]; then
+            echo "::error::El aviso de Vercel no trae la URL del deploy."
+            exit 1
+          fi
+          # Directo a la API y no con la CLI: la CLI arranca pidiendo el usuario dueño del
+          # token (/v2/user) y con algunos tokens Vercel contesta "User not found" aunque el
+          # token sirva para el equipo. Un espacio o salto de línea pegado al secret se descarta.
+          TOKEN=$(printf '%s' "$VERCEL_TOKEN" | tr -d '[:space:]')
+          HOST="${DEPLOY_URL#https://}"
+          HOST="${HOST%%/*}"
+          api() {
+            # $1 método, $2 ruta, $3 cuerpo (opcional). Deja la respuesta en /tmp/r.json y
+            # devuelve el código HTTP.
+            curl -sS -o /tmp/r.json -w '%{http_code}' -X "$1" \
+              -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+              ${3:+--data "$3"} "https://api.vercel.com$2"
+          }
+
+          codigo=$(api GET "/v13/deployments/$HOST?teamId=$VERCEL_SCOPE")
+          if [ "$codigo" != 200 ]; then
+            echo "::error::Vercel no encontró el deploy $HOST (HTTP $codigo): $(jq -c '.error // .' /tmp/r.json)"
+            exit 1
+          fi
+          DEPLOY_ID=$(jq -r '.id' /tmp/r.json)
+
+          codigo=$(api POST "/v2/deployments/$DEPLOY_ID/aliases?teamId=$VERCEL_SCOPE" "{\"alias\":\"$ALIAS\"}")
+          if [ "$codigo" != 200 ] && [ "$codigo" != 201 ]; then
+            echo "::error::Vercel no asignó el alias (HTTP $codigo): $(jq -c '.error // .' /tmp/r.json)"
+            exit 1
+          fi
+          echo "https://$ALIAS → https://$HOST"
+          {
+            echo "### Alias de la tienda de pruebas"
+            echo "https://$ALIAS → https://$HOST (rama \`$RAMA\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
