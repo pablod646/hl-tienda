@@ -54,7 +54,7 @@
 >
 	{#if fotos.length > 1}
 		<!-- El riel del carrusel recorta lo que se sale (es un área que se desplaza), y el
-		     ambilight se sale a propósito. Por eso va afuera del riel, encima: el mismo CardMedia
+		     ambilight se sale a propósito. Por eso va afuera del riel, DETRÁS de la foto: el mismo CardMedia
 		     del DS con la foto que se está mirando, del que sólo se usa el resplandor. -->
 		<div class="hl-marco">
 			<Carousel label={`Fotos de ${p.titulo}`} loop showIndicators={false} bind:index={actual}>
@@ -142,7 +142,7 @@
 	:global(.hl-tarjeta .hl-resplandor) {
 		position: absolute;
 		inset: 0;
-		z-index: 1;
+		z-index: 0;
 		pointer-events: none;
 	}
 	:global(.hl-tarjeta .hl-resplandor [data-card-image]) {
@@ -150,8 +150,10 @@
 	}
 	/* El carrusel del DS trae las flechas arriba y el contador abajo, pensado para una sección
 	   de la página. En la tarjeta van ENCIMA de la foto, para que mida lo mismo que antes. */
+	/* El carrusel (la foto nítida) va por encima del resplandor, como en el CardMedia del DS. */
 	:global(.hl-tarjeta .carousel) {
 		position: relative;
+		z-index: 1;
 		gap: 0;
 		--ts-carousel-gap: 0px;
 	}
