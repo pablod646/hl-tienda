@@ -53,18 +53,32 @@
 	ontouchstart={() => (activa = true)}
 >
 	{#if fotos.length > 1}
-		<Carousel label={`Fotos de ${p.titulo}`} loop showIndicators bind:index={actual}>
-			{#each fotos as foto, i (foto)}
-				<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
-					<a href={`/p/${p.slug}`} tabindex="-1" aria-hidden="true" class="hl-foto">
-						<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
-						{#if i === actual || pedidas[foto]}
-							<CardMedia src={foto} alt="" aspect="1/1" ambilight />
-						{/if}
-					</a>
-				</CarouselSlide>
-			{/each}
-		</Carousel>
+		<!-- El riel del carrusel recorta lo que se sale (es un área que se desplaza), y el
+		     ambilight se sale a propósito. Por eso va afuera del riel, encima: el mismo CardMedia
+		     del DS con la foto que se está mirando, del que sólo se usa el resplandor. -->
+		<div class="hl-marco">
+			<Carousel label={`Fotos de ${p.titulo}`} loop showIndicators={false} bind:index={actual}>
+				{#each fotos as foto, i (foto)}
+					<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
+						<a href={`/p/${p.slug}`} tabindex="-1" aria-hidden="true" class="hl-foto">
+							<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
+							{#if i === actual || pedidas[foto]}
+								<CardMedia src={foto} alt="" aspect="1/1" />
+							{/if}
+						</a>
+					</CarouselSlide>
+				{/each}
+			</Carousel>
+			<CardMedia src={fotos[actual]} alt="" aspect="1/1" ambilight class="hl-resplandor" />
+			<!-- Los puntos son propios: el DS reserva lugar para las flechas a los costados y en una
+			     tarjeta angosta pasa al contador «1 / 5». Acá las flechas van encima de la foto y
+			     cinco puntos entran siempre. Son sólo una seña: se pasa con las flechas o el dedo. -->
+			<div class="hl-puntos" aria-hidden="true">
+				{#each fotos as foto, i (foto)}
+					<span class:activo={i === actual}></span>
+				{/each}
+			</div>
+		</div>
 	{:else}
 		<a href={`/p/${p.slug}`} tabindex="-1" aria-hidden="true" class="hl-foto">
 			<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight />
@@ -122,6 +136,18 @@
 		display: block;
 		aspect-ratio: 1;
 	}
+	.hl-marco {
+		position: relative;
+	}
+	:global(.hl-tarjeta .hl-resplandor) {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		pointer-events: none;
+	}
+	:global(.hl-tarjeta .hl-resplandor [data-card-image]) {
+		visibility: hidden;
+	}
 	/* El carrusel del DS trae las flechas arriba y el contador abajo, pensado para una sección
 	   de la página. En la tarjeta van ENCIMA de la foto, para que mida lo mismo que antes. */
 	:global(.hl-tarjeta .carousel) {
@@ -154,22 +180,31 @@
 			pointer-events: auto;
 		}
 	}
-	:global(.hl-tarjeta .carousel-dots:not([hidden])),
-	:global(.hl-tarjeta .carousel-counter:not([hidden])) {
+	.hl-puntos {
 		position: absolute;
-		left: 50%;
-		bottom: 6px;
+		left: 0;
+		right: 0;
+		bottom: 8px;
 		z-index: 5;
-		transform: translateX(-50%);
-	}
-	:global(.hl-tarjeta .carousel-counter) {
-		padding: 1px 8px;
-		border-radius: 999px;
-		background: var(--color-background-100);
-		font-size: 12px;
-		line-height: 18px;
-		opacity: 0.85;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 5px;
 		pointer-events: none;
+	}
+	.hl-puntos span {
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--color-gray-1000);
+		opacity: 0.3;
+		transition:
+			width 0.2s,
+			opacity 0.2s;
+	}
+	.hl-puntos span.activo {
+		width: 16px;
+		opacity: 0.9;
 	}
 	.hl-cuerpo {
 		color: inherit;
