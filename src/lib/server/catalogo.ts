@@ -135,6 +135,12 @@ export async function leerCatalogo(): Promise<Catalogo> {
 				descripcionHtml: descripcionHtml(f.descripcion),
 				specs: (f.ficha ?? []) as [string, string][],
 				imagenes: (f.fotos as any[]).map((m) => foto(m.ruta)),
+				// La clave `ajuste` llega desde la migración 20261202000003 de HL; antes, no viene.
+				ajustes: Object.fromEntries(
+					(f.fotos as any[])
+						.filter((m) => m.ajuste === 'contener' || m.ajuste === 'cubrir')
+						.map((m) => [foto(m.ruta), m.ajuste])
+				),
 				videos: (f.videos as string[]).map(foto),
 				garantia: f.garantia ?? undefined,
 				liquidacion: !!f.liquidacion,

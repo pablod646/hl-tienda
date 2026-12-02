@@ -160,7 +160,12 @@
 		/>
 
 		<div class="hl-ficha">
-			<Galeria fotos={imagenes(p)} videos={p.videos ?? []} alt={p.titulo} />
+			<Galeria
+				fotos={imagenes(p)}
+				videos={p.videos ?? []}
+				alt={p.titulo}
+				ajustes={p.ajustes ?? {}}
+			/>
 
 			<div class="ts flex flex-col gap-base min-w-0">
 				<div class="ts flex flex-col gap-half">

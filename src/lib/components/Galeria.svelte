@@ -10,7 +10,18 @@
 	// · En el celular se desliza con el dedo.
 	import { Card, CardMedia, Icon } from '@taishods/ui';
 
-	let { fotos, videos = [], alt }: { fotos: string[]; videos?: string[]; alt: string } = $props();
+	let {
+		fotos,
+		videos = [],
+		alt,
+		ajustes = {}
+	}: {
+		fotos: string[];
+		videos?: string[];
+		alt: string;
+		/** Cómo entra cada foto en el cuadro, por su dirección (lo decide HL). */
+		ajustes?: Record<string, 'contener' | 'cubrir'>;
+	} = $props();
 
 	type Item = { tipo: 'foto' | 'video'; src: string };
 	let items = $derived<Item[]>([
@@ -85,6 +96,8 @@
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 			<div
 				class="hl-marco"
+				class:cubre={ajustes[item.src] === 'cubrir'}
+				class:blanca={ajustes[item.src] === 'contener'}
 				class:zoom
 				role="group"
 				aria-roledescription="carrusel"
@@ -190,6 +203,12 @@
 		transition: transform 0.2s ease-out;
 		transform-origin: calc(var(--ts-spotlight-x, 50%) - var(--ts-card-padding, 8px) - 1px)
 			calc(var(--ts-spotlight-y, 50%) - var(--ts-card-padding, 8px) - 1px);
+	}
+	.hl-marco.cubre :global(img:last-of-type) {
+		object-fit: cover;
+	}
+	.hl-marco.blanca {
+		background: #fff;
 	}
 	.hl-marco.zoom {
 		cursor: zoom-in;

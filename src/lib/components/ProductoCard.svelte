@@ -60,7 +60,14 @@
 			<Carousel label={`Fotos de ${p.titulo}`} loop showIndicators={false} bind:index={actual}>
 				{#each fotos as foto, i (foto)}
 					<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
-						<a href={`/p/${p.slug}`} tabindex="-1" aria-hidden="true" class="hl-foto">
+						<a
+							href={`/p/${p.slug}`}
+							tabindex="-1"
+							aria-hidden="true"
+							class="hl-foto"
+							class:hl-cubre={p.ajustes?.[foto] === 'cubrir'}
+							class:hl-blanca={p.ajustes?.[foto] === 'contener'}
+						>
 							<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
 							{#if i === actual || pedidas[foto]}
 								<CardMedia src={foto} alt="" aspect="1/1" />
@@ -80,7 +87,14 @@
 			</div>
 		</div>
 	{:else}
-		<a href={`/p/${p.slug}`} tabindex="-1" aria-hidden="true" class="hl-foto">
+		<a
+			href={`/p/${p.slug}`}
+			tabindex="-1"
+			aria-hidden="true"
+			class="hl-foto"
+			class:hl-cubre={p.ajustes?.[fotos[0]] === 'cubrir'}
+			class:hl-blanca={p.ajustes?.[fotos[0]] === 'contener'}
+		>
 			<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight />
 		</a>
 	{/if}
@@ -131,10 +145,20 @@
 	:global(.hl-tarjeta img:last-of-type) {
 		object-fit: contain;
 	}
+	/* Lo que HL decidió para cada foto que no es cuadrada: cubrir el cuadro (la ambientada) o
+	   entera sobre blanco (la de producto, para que las franjas no se noten). */
+	:global(.hl-tarjeta .hl-cubre img:last-of-type) {
+		object-fit: cover;
+	}
+	.hl-blanca {
+		background: #fff;
+	}
 	/* El cuadro de la foto existe antes que la foto: la tarjeta no salta cuando llega. */
 	.hl-foto {
 		display: block;
 		aspect-ratio: 1;
+		border-radius: var(--ts-radius-lg);
+		overflow: hidden;
 	}
 	.hl-marco {
 		position: relative;
