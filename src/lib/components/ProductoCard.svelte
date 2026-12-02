@@ -57,7 +57,8 @@
 			{#each fotos as foto, i (foto)}
 				<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
 					<a href={`/p/${p.slug}`} tabindex="-1" aria-hidden="true" class="hl-foto">
-						{#if pedidas[foto]}
+						<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
+						{#if i === actual || pedidas[foto]}
 							<CardMedia src={foto} alt="" aspect="1/1" ambilight />
 						{/if}
 					</a>
