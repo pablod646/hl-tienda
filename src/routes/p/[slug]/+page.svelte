@@ -360,11 +360,16 @@
 		<div class="hl-detalle">
 			<Accordion bind:value={seccion} multiple>
 				<AccordionItem value="descripcion" title="Descripción">
-					<div class="ts flex flex-col gap-half">
-						{#each p.descripcion as parrafo (parrafo)}
-							<p class="ts type-copy-16">{parrafo}</p>
-						{/each}
-					</div>
+					{#if p.descripcionHtml}
+						<!-- Viene limpia del servidor: sólo párrafos, listas, subtítulos, negrita y enlaces. -->
+						<div class="hl-descripcion">{@html p.descripcionHtml}</div>
+					{:else}
+						<div class="ts flex flex-col gap-half">
+							{#each p.descripcion as parrafo (parrafo)}
+								<p class="ts type-copy-16">{parrafo}</p>
+							{/each}
+						</div>
+					{/if}
 				</AccordionItem>
 				<AccordionItem value="specs" title="Especificaciones">
 					<dl class="hl-specs">
@@ -415,6 +420,36 @@
 {/if}
 
 <style>
+	/* El contenido lo escribe HL con formato: no lleva clases. El reset del DS deja las listas
+	   sin viñeta y los títulos sin peso, así que acá se les devuelve. */
+	.hl-descripcion {
+		font-size: 16px;
+		line-height: 1.6;
+		overflow-wrap: anywhere;
+	}
+	.hl-descripcion :global(* + *) {
+		margin-top: var(--ts-space-half);
+	}
+	.hl-descripcion :global(li + li),
+	.hl-descripcion :global(li > *) {
+		margin-top: 0;
+	}
+	.hl-descripcion :global(h3) {
+		font-size: 18px;
+		font-weight: 600;
+		margin-top: var(--ts-space-base);
+	}
+	.hl-descripcion :global(ul) {
+		list-style: disc;
+		padding-left: 1.4em;
+	}
+	.hl-descripcion :global(ol) {
+		list-style: decimal;
+		padding-left: 1.4em;
+	}
+	.hl-descripcion :global(a) {
+		text-decoration: underline;
+	}
 	.hl-ficha {
 		display: grid;
 		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { page } from '$app/state';
 	import { Icon, Toaster } from '@taishods/ui';
 	import Encabezado from '$lib/components/Encabezado.svelte';
 	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
@@ -20,10 +21,13 @@
 	<title>Herramientas Litoral — Tienda</title>
 	<meta property="og:site_name" content="Herramientas Litoral" />
 	<meta property="og:locale" content="es_AR" />
-	<meta
-		name="description"
-		content="Herramientas eléctricas, manuales y de taller con envío a todo el país y precios por cantidad."
-	/>
+	<!-- La ficha de un producto pone la suya (su resumen): dos descripciones confunden a Google. -->
+	{#if !page.url.pathname.startsWith('/p/')}
+		<meta
+			name="description"
+			content="Herramientas eléctricas, manuales y de taller con envío a todo el país y precios por cantidad."
+		/>
+	{/if}
 </svelte:head>
 
 <div class="hl-sitio">

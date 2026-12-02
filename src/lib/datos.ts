@@ -36,6 +36,8 @@ export type Producto = {
 	peso: number;
 	resumen: string;
 	descripcion: string[];
+	/** La descripción con formato (negrita, listas, subtítulos), ya limpia. Sin ella, los párrafos. */
+	descripcionHtml?: string;
 	specs: [string, string][];
 	/** Unidad única con detalle: publicación individual, con su garantía. */
 	outlet?: { estado: EstadoOutlet; detalle: string; garantia: string };

@@ -8,6 +8,7 @@
 // `TIENDA_CLAVE`. Es un secreto: sólo se usa acá, del lado del servidor, y nunca llega al
 // navegador. Si falta alguna variable, o la base no responde, el sitio muestra los productos de
 // ejemplo y lo dice: no se cae por eso.
+import { descripcionHtml, textoPlano } from '$lib/descripcion';
 import { env } from '$env/dynamic/private';
 import {
 	CATEGORIAS_DEMO,
@@ -128,10 +129,10 @@ export async function leerCatalogo(): Promise<Catalogo> {
 				stock: f.stock ?? 0,
 				peso: Number(f.peso_kg ?? 1),
 				resumen: f.resumen ?? '',
-				descripcion: String(f.descripcion ?? '')
-					.split(/\n{2,}/)
-					.map((p) => p.trim())
-					.filter(Boolean),
+				// Con formato para la ficha (siempre limpia acá, venga como venga de la base) y en
+				// renglones de texto para Google y para compartir.
+				descripcion: textoPlano(f.descripcion).split('\n').filter(Boolean),
+				descripcionHtml: descripcionHtml(f.descripcion),
 				specs: (f.ficha ?? []) as [string, string][],
 				imagenes: (f.fotos as any[]).map((m) => foto(m.ruta)),
 				videos: (f.videos as string[]).map(foto),
