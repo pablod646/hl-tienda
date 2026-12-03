@@ -14,7 +14,9 @@
 		Icon,
 		Input,
 		Note,
-		NumberInput
+		NumberInput,
+		Radio,
+		RadioGroup
 	} from '@taishods/ui';
 	import Galeria from '$lib/components/Galeria.svelte';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
@@ -226,39 +228,37 @@
 							<p class="ts flex items-center gap-quarter type-label-14-strong">
 								<Icon name="layers" size={16} /> Llevando más, pagás menos
 							</p>
-							<div class="hl-niveles" role="radiogroup" aria-label="Precio por cantidad">
-								<button
-									type="button"
-									role="radio"
-									aria-checked={!nivelActivo}
-									class="hl-nivel"
-									class:activo={!nivelActivo}
-									onclick={() => (cantidad = 1)}
-								>
-									<span class="ts type-label-12 color-subtle">1 unidad</span>
-									<span class="ts type-label-14-strong">{formatPrecio(p.precio)}</span>
-									<span class="ts type-label-12 color-subtle">c/u</span>
-								</button>
+							<!-- El escalón se elige con el Radio en tarjeta del DS; elegir uno lleva la cantidad
+							     a su mínimo, y cambiar la cantidad marca el escalón que le toca. -->
+							<RadioGroup
+								size="sm"
+								orientation="horizontal"
+								name="nivel"
+								class="hl-niveles"
+								bind:value={
+									() => String(nivelActivo ? nivelActivo.desde : 1), (v) => (cantidad = Number(v))
+								}
+							>
+								<Radio
+									card
+									value="1"
+									label="1 unidad"
+									description={`${formatPrecio(p.precio)} c/u`}
+								/>
 								{#each niveles as n (n.desde)}
-									<button
-										type="button"
-										role="radio"
-										aria-checked={nivelActivo === n}
-										class="hl-nivel"
-										class:activo={nivelActivo === n}
+									<Radio
+										card
+										value={String(n.desde)}
+										label={`Desde ${n.desde} u.`}
+										description={`${formatPrecio(precioDeNivel(p.precio, n))} c/u`}
 										disabled={n.desde > disponible}
-										onclick={() => (cantidad = n.desde)}
 									>
-										<span class="ts type-label-12 color-subtle">Desde {n.desde} u.</span>
-										<span class="ts type-label-14-strong">
-											{formatPrecio(precioDeNivel(p.precio, n))}
-										</span>
 										<span class="ts type-label-12 color-success-900">
 											−{ahorroDeNivel(p.precio, n)} %
 										</span>
-									</button>
+									</Radio>
 								{/each}
-							</div>
+							</RadioGroup>
 							{#if proximo && proximo.desde <= disponible}
 								<p class="ts type-copy-14 color-subtle">
 									Sumá {proximo.desde - cantidad}
@@ -474,38 +474,6 @@
 		line-height: 1;
 		letter-spacing: -0.03em;
 		font-weight: 600;
-	}
-	.hl-niveles {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-		gap: var(--ts-space-half);
-	}
-	.hl-nivel {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		padding: var(--ts-space-half);
-		border: 1px solid var(--color-gray-300);
-		border-radius: var(--ts-radius-lg);
-		background: var(--color-background-100);
-		color: inherit;
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
-		transition:
-			border-color 0.15s,
-			box-shadow 0.15s;
-	}
-	.hl-nivel:hover:not(:disabled) {
-		border-color: var(--color-gray-700);
-	}
-	.hl-nivel.activo {
-		border-color: var(--color-gray-1000);
-		box-shadow: 0 0 0 1px var(--color-gray-1000);
-	}
-	.hl-nivel:disabled {
-		opacity: 0.45;
-		cursor: default;
 	}
 	.hl-cantidad {
 		width: 150px;
