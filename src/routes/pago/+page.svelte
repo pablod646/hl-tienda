@@ -1,83 +1,151 @@
 <script lang="ts">
 	// Compra en una sola página, por pasos: datos → entrega → pago. Se compra como invitado; el
-	// resumen queda siempre a la vista. En el prototipo no se cobra ni se guarda nada.
+	// resumen queda siempre a la vista. Al confirmar, el pedido lo crea HL (que vuelve a calcular
+	// los precios y reserva el stock) y se sigue en Mercado Pago o en la página del pedido.
+	import { goto, invalidateAll } from '$app/navigation';
 	import { Button, Card, EmptyState, Icon, Input, Note, RadioGroup, Radio } from '@taishods/ui';
 	import Pasos from '$lib/components/Pasos.svelte';
-	import { carrito } from '$lib/carrito.svelte';
+	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
-	import { conTransferencia, cotizarEnvio, formatPrecio } from '$lib/precio';
+	import { conTransferencia, formatPrecio } from '$lib/precio';
+
+	let { data } = $props();
 
 	const PASOS = ['Tus datos', 'Entrega', 'Pago'];
 	let paso = $state(0);
-	let listo = $state(false);
 
 	let email = $state('');
 	let nombre = $state('');
 	let telefono = $state('');
-	let entrega = $state('domicilio');
-	let cp = $state('');
-	let direccion = $state('');
-	let localidad = $state('');
-	let pago = $state('mercadopago');
+	let documento = $state('');
+	// Por ahora los pedidos se retiran en el local: el envío llega con Andreani.
+	const entrega = 'retiro';
+	const costoEnvio = 0;
 	let intento = $state(false);
 
-	let envio = $derived(cotizarEnvio(cp, carrito.kilos));
-	let costoEnvio = $derived(
-		entrega === 'retiro' || carrito.envioGratis ? 0 : (envio?.costo ?? null)
-	);
+	// Con qué se puede pagar hoy lo dice HL. null = el pago todavía no está conectado.
+	let medios = $derived(data.medios);
+	let pago = $state('mercadopago');
+	$effect(() => {
+		if (!medios) return;
+		if (pago === 'mercadopago' && !medios.mercadopago && medios.transferencia)
+			pago = 'transferencia';
+		if (pago === 'transferencia' && !medios.transferencia && medios.mercadopago)
+			pago = 'mercadopago';
+	});
+	let sePuedePagar = $derived(!!medios && (medios.mercadopago || medios.transferencia));
+
 	// Los precios del sitio son los de Mercado Pago. Quien transfiere no paga ese cargo: se le
 	// descuenta sobre productos más envío (el % sale de Tienda → Cargos y márgenes, en HL).
-	let baseDto = $derived(carrito.subtotal + (costoEnvio ?? 0));
+	let baseDto = $derived(carrito.subtotal + costoEnvio);
 	let dtoPago = $derived(
 		pago === 'transferencia' ? baseDto - conTransferencia(baseDto, catalogo.pagoMpPct) : 0
 	);
 	let pctTexto = $derived(catalogo.pagoMpPct.toLocaleString('es-AR', { maximumFractionDigits: 2 }));
-	let total = $derived(carrito.subtotal - dtoPago + (costoEnvio ?? 0));
+	let total = $derived(carrito.subtotal - dtoPago + costoEnvio);
 
 	const emailOk = $derived(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()));
+	const numerosDoc = $derived(documento.replace(/\D/g, '').length);
 	let errores = $derived({
-		email: emailOk ? '' : 'Escribí un mail válido: ahí te llega el seguimiento.',
+		email: emailOk ? '' : 'Escribí un mail válido: ahí te escribimos por tu pedido.',
 		nombre: nombre.trim().length >= 3 ? '' : 'Escribí tu nombre y apellido.',
 		telefono:
 			telefono.replace(/\D/g, '').length >= 8 ? '' : 'Escribí un teléfono con característica.',
-		cp: entrega === 'retiro' || envio ? '' : 'Escribí los 4 números de tu código postal.',
-		direccion:
-			entrega === 'retiro' || direccion.trim().length >= 5 ? '' : 'Escribí calle y número.',
-		localidad: entrega === 'retiro' || localidad.trim().length >= 2 ? '' : 'Escribí tu localidad.'
+		documento: [7, 8, 11].includes(numerosDoc)
+			? ''
+			: 'Escribí tu DNI (7 u 8 números) o tu CUIT (11 números).'
 	});
 	let pasoOk = $derived(
-		paso === 0
-			? !errores.email && !errores.nombre && !errores.telefono
-			: paso === 1
-				? !errores.cp && !errores.direccion && !errores.localidad
-				: true
+		paso === 0 ? !errores.email && !errores.nombre && !errores.telefono && !errores.documento : true
 	);
 	const ver = (e: string) => (intento ? e : '');
+
+	let enviando = $state(false);
+	let aviso = $state<{ titulo: string; texto: string; carrito?: boolean } | null>(null);
+
+	async function confirmar() {
+		enviando = true;
+		aviso = null;
+		let anterior: string | null = null;
+		try {
+			anterior = localStorage.getItem(PEDIDO_EN_CURSO);
+		} catch {
+			// Sin almacenamiento: no hay intento anterior que soltar.
+		}
+		try {
+			const res = await fetch('/pago/crear', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					medio: pago,
+					comprador: { nombre, email, telefono, documento },
+					items: carrito.lineas.map((l) => ({ slug: l.producto.slug, cantidad: l.cantidad })),
+					total,
+					anterior
+				})
+			});
+			const r = await res.json().catch(() => null);
+			if (r?.ok) {
+				try {
+					localStorage.setItem(PEDIDO_EN_CURSO, r.codigo);
+				} catch {
+					// Sin almacenamiento, sigue igual.
+				}
+				// Con Mercado Pago se sale del sitio; el carrito se vacía al volver con el pago hecho.
+				if (r.pagar) location.href = r.pagar;
+				else await goto(`/pedido/${r.codigo}`);
+				return;
+			}
+			if (r?.motivo === 'stock') {
+				const faltan = (r.faltan as { slug: string; disponible: number }[]).map((f) => {
+					const titulo = catalogo.porSlug(f.slug)?.titulo ?? 'Un producto';
+					return f.disponible > 0 ? `${titulo}: quedan ${f.disponible}` : `${titulo}: se agotó`;
+				});
+				aviso = {
+					titulo: 'Ya no hay stock para todo el pedido',
+					texto: faltan.join(' · ') + '. Ajustá el carrito y volvé a confirmar.',
+					carrito: true
+				};
+				await invalidateAll();
+			} else if (r?.motivo === 'precio') {
+				aviso = {
+					titulo: 'Cambió un precio mientras comprabas',
+					texto: `El total ahora es ${formatPrecio(r.total)}. Revisá el resumen y volvé a confirmar.`
+				};
+				await invalidateAll();
+			} else if (r?.motivo === 'datos') {
+				paso = 0;
+				intento = true;
+				aviso = { titulo: 'Revisá tus datos', texto: Object.values(r.errores).join(' ') };
+			} else {
+				aviso = {
+					titulo: 'No pudimos tomar el pedido',
+					texto: r?.mensaje ?? 'Probá de nuevo en un momento.',
+					carrito: r?.motivo === 'publicacion'
+				};
+				if (r?.motivo === 'medio' || r?.motivo === 'publicacion') await invalidateAll();
+			}
+		} catch {
+			aviso = {
+				titulo: 'No pudimos tomar el pedido',
+				texto: 'Revisá tu conexión y probá de nuevo.'
+			};
+		}
+		enviando = false;
+	}
 
 	function seguir() {
 		intento = true;
 		if (!pasoOk) return;
 		intento = false;
 		if (paso < 2) paso += 1;
-		else {
-			listo = true;
-			carrito.vaciar();
-			scrollTo({ top: 0 });
-		}
+		else if (sePuedePagar && !enviando) confirmar();
 	}
 </script>
 
 <svelte:head><title>Finalizar compra — Herramientas Litoral</title></svelte:head>
 
-{#if listo}
-	<EmptyState
-		icon="circle-check"
-		title="¡Listo! Recibimos tu pedido"
-		description={`Te mandamos el detalle a ${email}. En el prototipo no se cobró ni se guardó nada.`}
-	>
-		{#snippet actions()}<Button variant="primary" href="/">Volver al inicio</Button>{/snippet}
-	</EmptyState>
-{:else if carrito.lineas.length === 0}
+{#if carrito.lineas.length === 0}
 	<EmptyState
 		icon="shopping-cart"
 		title="No hay nada para comprar"
@@ -132,85 +200,80 @@
 									error={ver(errores.telefono)}
 								/>
 							</div>
+							<Input
+								label="DNI o CUIT"
+								inputmode="numeric"
+								required
+								bind:value={documento}
+								error={ver(errores.documento)}
+								hint="Lo pedimos para la factura y para entregarte el pedido."
+							/>
 						</div>
 					</Card>
 				{:else if paso === 1}
 					<Card padding="md">
 						<div class="ts flex flex-col gap-base">
 							<h2 class="ts type-heading-20">¿Cómo lo recibís?</h2>
-							<RadioGroup bind:value={entrega} aria-label="Forma de entrega">
-								<Radio
-									value="domicilio"
-									label="Envío a domicilio por Andreani"
-									description="Lo recibís en tu casa o trabajo."
-								/>
-								<Radio
-									value="retiro"
-									label="Retiro en el local"
-									description="Gratis. Te avisamos cuando está listo, en 24 h."
-								/>
-							</RadioGroup>
-							{#if entrega === 'domicilio'}
-								<div class="hl-dos">
-									<Input
-										label="Código postal"
-										inputmode="numeric"
-										maxlength={4}
-										autocomplete="postal-code"
-										required
-										bind:value={cp}
-										error={ver(errores.cp)}
-									/>
-									<Input
-										label="Localidad"
-										autocomplete="address-level2"
-										required
-										bind:value={localidad}
-										error={ver(errores.localidad)}
-									/>
+							<div class="ts flex items-center gap-half">
+								<Icon name="store" size={20} />
+								<div>
+									<p class="ts type-label-14-strong">Retiro en el local</p>
+									<p class="ts type-copy-14 color-subtle">
+										Gratis. Lo retirás con tu documento y el número de pedido.
+									</p>
 								</div>
-								<Input
-									label="Calle y número"
-									autocomplete="street-address"
-									required
-									bind:value={direccion}
-									error={ver(errores.direccion)}
-								/>
-								{#if envio}
-									<Note variant="info">
-										{carrito.envioGratis ? 'Envío gratis' : `Envío ${formatPrecio(envio.costo)}`} · llega
-										en {envio.dias}.
-									</Note>
-								{/if}
-							{/if}
+							</div>
+							<Note variant="info">
+								Por ahora los pedidos se retiran en el local. Muy pronto, envíos a todo el país.
+							</Note>
 						</div>
 					</Card>
 				{:else}
 					<Card padding="md">
 						<div class="ts flex flex-col gap-base">
 							<h2 class="ts type-heading-20">¿Cómo pagás?</h2>
-							<RadioGroup bind:value={pago} aria-label="Medio de pago">
-								<Radio
-									value="mercadopago"
-									label="Mercado Pago"
-									description="Tarjeta de crédito o débito, hasta 6 cuotas, o dinero en cuenta."
-								/>
-								<Radio
-									value="transferencia"
-									label="Transferencia bancaria"
-									description={catalogo.pagoMpPct > 0
-										? `${pctTexto} % menos. Reservamos tu pedido por 48 horas.`
-										: 'Reservamos tu pedido por 48 horas.'}
-								/>
-							</RadioGroup>
-							<Note variant="info">
-								{#if pago === 'mercadopago'}
-									Al confirmar te llevamos a Mercado Pago para completar el pago de forma segura.
-								{:else}
-									Al confirmar te mostramos los datos de la cuenta. El pedido se despacha cuando
-									acreditamos el pago.
-								{/if}
-							</Note>
+							{#if !sePuedePagar}
+								<Note variant="warning" title="Todavía no se puede pagar desde el sitio">
+									Estamos terminando de conectar los pagos. Probá de nuevo más tarde.
+								</Note>
+							{:else}
+								<RadioGroup bind:value={pago} aria-label="Medio de pago">
+									{#if medios?.mercadopago}
+										<Radio
+											value="mercadopago"
+											label="Mercado Pago"
+											description="Tarjeta de crédito o débito, o dinero en cuenta. Te guardamos los productos 30 minutos mientras pagás."
+										/>
+									{/if}
+									{#if medios?.transferencia}
+										<Radio
+											value="transferencia"
+											label="Transferencia bancaria"
+											description={catalogo.pagoMpPct > 0
+												? `${pctTexto} % menos. Te guardamos los productos 48 horas.`
+												: 'Te guardamos los productos 48 horas.'}
+										/>
+									{/if}
+								</RadioGroup>
+								<Note variant="info">
+									{#if pago === 'mercadopago'}
+										Al confirmar te llevamos a Mercado Pago para completar el pago de forma segura.
+									{:else}
+										Al confirmar te mostramos los datos de la cuenta. El pedido queda listo para
+										retirar cuando acreditamos el pago.
+									{/if}
+								</Note>
+							{/if}
+							{#if aviso}
+								<Note variant="danger" title={aviso.titulo}>
+									{aviso.texto}
+									{#snippet actions()}
+										{#if aviso?.carrito}
+											<Button variant="secondary" size="sm" href="/carrito">Ir al carrito</Button>
+										{/if}
+									{/snippet}
+								</Note>
+							{/if}
 						</div>
 					</Card>
 				{/if}
@@ -224,7 +287,13 @@
 					{:else}
 						<Button variant="ghost" href="/carrito">Volver al carrito</Button>
 					{/if}
-					<Button variant="primary" size="lg" type="submit">
+					<Button
+						variant="primary"
+						size="lg"
+						type="submit"
+						loading={enviando}
+						disabled={enviando || (paso === 2 && !sePuedePagar)}
+					>
 						{paso < 2 ? 'Continuar' : `Confirmar compra · ${formatPrecio(total)}`}
 					</Button>
 				</div>
@@ -252,14 +321,8 @@
 							</div>
 						{/if}
 						<div class="ts flex justify-between">
-							<span>{entrega === 'retiro' ? 'Retiro en el local' : 'Envío'}</span>
-							<span>
-								{costoEnvio === null
-									? 'A calcular'
-									: costoEnvio === 0
-										? 'Gratis'
-										: formatPrecio(costoEnvio)}
-							</span>
+							<span>Retiro en el local</span>
+							<span>Gratis</span>
 						</div>
 					</div>
 					<div class="ts flex items-baseline justify-between">

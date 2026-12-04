@@ -5,6 +5,8 @@ import { precioUnitario } from './precio';
 
 type Renglon = { slug: string; cantidad: number };
 const CLAVE = 'hl-tienda-carrito';
+/** El código del último pedido iniciado en este navegador (para retomarlo o soltarlo). */
+export const PEDIDO_EN_CURSO = 'hl-tienda-pedido';
 
 function leer(): Renglon[] {
 	try {
