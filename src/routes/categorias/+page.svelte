@@ -5,7 +5,7 @@
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
 
-	const deCategoria = (slug: string) => catalogo.productos.filter((p) => p.categoria === slug);
+	const deCategoria = (slug: string) => catalogo.visibles.filter((p) => p.categoria === slug);
 	const deSub = (cat: string, sub: string) => deCategoria(cat).filter((p) => p.sub === sub).length;
 	const plural = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`;
 </script>
@@ -22,7 +22,7 @@
 	<div>
 		<h1 class="ts type-heading-32">Todas las categorías</h1>
 		<p class="ts type-copy-14 color-subtle">
-			{plural(catalogo.productos.length)} en {catalogo.categorias.length}
+			{plural(catalogo.visibles.length)} en {catalogo.categorias.length}
 			{catalogo.categorias.length === 1 ? 'categoría' : 'categorías'}.
 		</p>
 	</div>

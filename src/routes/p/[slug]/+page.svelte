@@ -56,7 +56,7 @@
 	let gratis = $derived(total >= ENVIO_GRATIS_DESDE);
 	let relacionados = $derived(
 		p
-			? catalogo.productos
+			? catalogo.visibles
 					.filter((x) => x.categoria === p.categoria && x.slug !== p.slug)
 					.slice(0, 4)
 			: []
@@ -271,12 +271,12 @@
 				{/if}
 
 				<div class="ts flex flex-col gap-half">
-					{#if disponible === 0}
-						<Note variant="info">
-							{enCarrito > 0
-								? 'Ya tenés en el carrito todas las unidades disponibles.'
-								: 'Sin stock por ahora.'}
+					{#if p.stock <= 0}
+						<Note variant="warning" title="Publicación pausada">
+							Este producto no está disponible por ahora.
 						</Note>
+					{:else if disponible === 0}
+						<Note variant="info">Ya tenés en el carrito todas las unidades disponibles.</Note>
 					{:else}
 						<div class="ts flex flex-wrap items-end gap-half">
 							{#if !p.outlet}

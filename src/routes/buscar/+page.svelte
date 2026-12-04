@@ -59,7 +59,7 @@
 	const poner = (clave: string, valor: string | null) =>
 		cambiar((p) => (valor ? p.set(clave, valor) : p.delete(clave)));
 
-	let base = $derived(buscar(catalogo.productos, q));
+	let base = $derived(buscar(catalogo.visibles, q));
 	let resultados = $derived.by(() => {
 		const r = RANGOS.find((x) => x.id === rango);
 		const lista = base.filter(

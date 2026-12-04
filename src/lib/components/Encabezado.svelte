@@ -31,7 +31,7 @@
 	}
 
 	let sugeridos = $derived(
-		consulta.trim().length >= 2 ? buscar(catalogo.productos, consulta).slice(0, 5) : []
+		consulta.trim().length >= 2 ? buscar(catalogo.visibles, consulta).slice(0, 5) : []
 	);
 	let categoriasSugeridas = $derived(
 		consulta.trim().length >= 2

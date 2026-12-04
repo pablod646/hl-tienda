@@ -7,7 +7,7 @@
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
 
-	let normales = $derived(catalogo.productos.filter((p) => !p.outlet));
+	let normales = $derived(catalogo.visibles.filter((p) => !p.outlet));
 	let ofertas = $derived(normales.filter((p) => pctOferta(p)).slice(0, 4));
 	// Con ventas registradas, los más vendidos; si no, lo último que se publicó.
 	let hayVentas = $derived(normales.some((p) => p.vendidos > 0));
@@ -15,8 +15,8 @@
 		(hayVentas ? [...normales].sort((a, b) => b.vendidos - a.vendidos) : normales).slice(0, 8)
 	);
 	let mayoristas = $derived(normales.filter((p) => p.niveles?.length).slice(0, 4));
-	let outlet = $derived(catalogo.productos.filter((p) => p.outlet || p.liquidacion).slice(0, 4));
-	const cuantos = (slug: string) => catalogo.productos.filter((p) => p.categoria === slug).length;
+	let outlet = $derived(catalogo.visibles.filter((p) => p.outlet || p.liquidacion).slice(0, 4));
+	const cuantos = (slug: string) => catalogo.visibles.filter((p) => p.categoria === slug).length;
 </script>
 
 <div class="ts flex flex-col gap-double">

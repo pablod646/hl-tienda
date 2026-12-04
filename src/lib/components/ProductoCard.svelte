@@ -134,7 +134,9 @@
 				<Icon name="truck" size={14} /> Envío gratis
 			</p>
 		{:else if p.stock <= 5 && !p.outlet}
-			<p class="ts type-label-12 color-warning-900">Últimas {p.stock} unidades</p>
+			<p class="ts type-label-12 color-warning-900">
+				{p.stock === 1 ? 'Última unidad' : `Últimas ${p.stock} unidades`}
+			</p>
 		{/if}
 	</a>
 </Card>

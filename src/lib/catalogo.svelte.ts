@@ -10,7 +10,13 @@ class Catalogo {
 	/** Se están mostrando los datos inventados (no hay base conectada). */
 	demo = $state(false);
 
-	marcas = $derived([...new Set(this.productos.map((p) => p.marca).filter(Boolean))].sort());
+	/**
+	 * Lo que se lista (inicio, búsqueda, categorías, relacionados): sólo lo que tiene stock. Sin
+	 * stock no se muestra en ningún listado; quien entra directo a la ficha la ve como pausada.
+	 */
+	visibles = $derived(this.productos.filter((p) => p.stock > 0));
+
+	marcas = $derived([...new Set(this.visibles.map((p) => p.marca).filter(Boolean))].sort());
 
 	/** % que se ahorra pagando al contado o por transferencia (el cargo de Mercado Pago). */
 	pagoMpPct = $state(0);
