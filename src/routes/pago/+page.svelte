@@ -3,15 +3,28 @@
 	// resumen queda siempre a la vista. Al confirmar, el pedido lo crea HL (que vuelve a calcular
 	// los precios y reserva el stock) y se sigue en Mercado Pago o en la página del pedido.
 	import { goto, invalidateAll } from '$app/navigation';
-	import { Button, Card, EmptyState, Icon, Input, Note, RadioGroup, Radio } from '@taishods/ui';
-	import Pasos from '$lib/components/Pasos.svelte';
+	import {
+		Button,
+		Card,
+		EmptyState,
+		Icon,
+		Input,
+		Note,
+		RadioGroup,
+		Radio,
+		Stepper
+	} from '@taishods/ui';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { conTransferencia, formatPrecio } from '$lib/precio';
 
 	let { data } = $props();
 
-	const PASOS = ['Tus datos', 'Entrega', 'Pago'];
+	const PASOS = [
+		{ value: 'datos', label: 'Tus datos' },
+		{ value: 'entrega', label: 'Entrega' },
+		{ value: 'pago', label: 'Pago' }
+	];
 	let paso = $state(0);
 
 	let email = $state('');
@@ -157,7 +170,7 @@
 	<div class="ts flex flex-col gap-section">
 		<div class="ts flex flex-col gap-base">
 			<h1 class="ts type-heading-32">Finalizar compra</h1>
-			<Pasos pasos={PASOS} actual={paso} />
+			<Stepper steps={PASOS} value={PASOS[paso].value} aria-label="Pasos de la compra" />
 		</div>
 
 		<div class="hl-pago">
