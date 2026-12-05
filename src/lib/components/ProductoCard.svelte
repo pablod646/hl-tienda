@@ -12,7 +12,7 @@
 	// o el dedo, también las vecinas de la que se está mirando.
 	import { Badge, Card, CardMedia, Carousel, CarouselSlide, Icon } from '@taishods/ui';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
-	import { ENVIO_GRATIS_DESDE, type Producto } from '$lib/datos';
+	import type { Producto } from '$lib/datos';
 	import { conTransferencia, formatPrecio, pctOferta } from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 
@@ -129,7 +129,7 @@
 			{/if}
 		</div>
 
-		{#if p.precio >= ENVIO_GRATIS_DESDE}
+		{#if catalogo.envioGratisDesde > 0 && p.precio >= catalogo.envioGratisDesde}
 			<p class="ts flex items-center gap-quarter type-label-12 color-success-900">
 				<Icon name="truck" size={14} /> Envío gratis
 			</p>

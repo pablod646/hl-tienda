@@ -12,10 +12,19 @@
 		Note,
 		RadioGroup,
 		Radio,
+		Select,
 		Stepper
 	} from '@taishods/ui';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import {
+		buscarSucursales,
+		Cotizacion,
+		cpOk,
+		PROVINCIAS,
+		type Entrega,
+		type Sucursal
+	} from '$lib/envio.svelte';
 	import { conTransferencia, formatPrecio } from '$lib/precio';
 
 	let { data } = $props();
@@ -31,10 +40,81 @@
 	let nombre = $state('');
 	let telefono = $state('');
 	let documento = $state('');
-	// Por ahora los pedidos se retiran en el local: el envío llega con Andreani.
-	const entrega = 'retiro';
-	const costoEnvio = 0;
 	let intento = $state(false);
+
+	// Cómo lo recibe. El envío es por Andreani y lo cotiza HL; sin envíos (HL no tiene la cuenta
+	// conectada) sólo se retira en el local.
+	let entrega = $state<Entrega>('retiro');
+	let dom = $state({ calle: '', numero: '', piso: '', localidad: '', provincia: '', cp: '' });
+	let cpSucursal = $state('');
+	let sucursales = $state<Sucursal[] | null>(null);
+	let sucursalId = $state('');
+	let buscando = $state(false);
+	let errorSucursales = $state('');
+	const cot = new Cotizacion();
+	let items = $derived(
+		JSON.stringify(carrito.lineas.map((l) => ({ slug: l.producto.slug, cantidad: l.cantidad })))
+	);
+
+	// Las sucursales del código postal que escribió.
+	$effect(() => {
+		const cp = cpSucursal.trim();
+		if (entrega !== 'sucursal') return;
+		sucursales = null;
+		sucursalId = '';
+		errorSucursales = '';
+		if (!cpOk(cp)) return;
+		let vigente = true;
+		const t = setTimeout(async () => {
+			buscando = true;
+			const r = await buscarSucursales(cp);
+			if (!vigente) return;
+			buscando = false;
+			if (r.ok) sucursales = r.sucursales;
+			else errorSucursales = r.mensaje;
+		}, 400);
+		return () => {
+			vigente = false;
+			buscando = false;
+			clearTimeout(t);
+		};
+	});
+
+	// El destino con el que se cotiza: a domicilio alcanza con el código postal.
+	let destinoCotizar = $derived(
+		entrega === 'domicilio' && cpOk(dom.cp)
+			? JSON.stringify({ cp: dom.cp.trim() })
+			: entrega === 'sucursal' && sucursalId
+				? JSON.stringify({ cp: cpSucursal.trim(), sucursal_id: sucursalId })
+				: ''
+	);
+	$effect(() => {
+		const lista = JSON.parse(items);
+		if (entrega === 'retiro' || !destinoCotizar || lista.length === 0) {
+			cot.limpiar();
+			return;
+		}
+		const destino = JSON.parse(destinoCotizar);
+		const como = entrega;
+		const t = setTimeout(() => cot.pedir(lista, como, destino), 400);
+		return () => clearTimeout(t);
+	});
+	let costoEnvio = $derived(entrega === 'retiro' ? 0 : (cot.costo ?? 0));
+
+	let erroresDom = $derived({
+		calle: dom.calle.trim().length >= 2 ? '' : 'Escribí la calle.',
+		numero: dom.numero.trim() ? '' : 'Escribí la altura (o S/N).',
+		localidad: dom.localidad.trim().length >= 2 ? '' : 'Escribí la localidad.',
+		provincia: dom.provincia ? '' : 'Elegí la provincia.',
+		cp: cpOk(dom.cp) ? '' : 'Escribí el código postal (4 números).'
+	});
+	let entregaOk = $derived(
+		entrega === 'retiro'
+			? true
+			: cot.costo !== null &&
+					(entrega === 'sucursal' ? !!sucursalId : Object.values(erroresDom).every((e) => !e))
+	);
+	let sucursalElegida = $derived(sucursales?.find((x) => x.id === sucursalId) ?? null);
 
 	// Con qué se puede pagar hoy lo dice HL. null = el pago todavía no está conectado.
 	let medios = $derived(data.medios);
@@ -69,7 +149,11 @@
 			: 'Escribí tu DNI (7 u 8 números) o tu CUIT (11 números).'
 	});
 	let pasoOk = $derived(
-		paso === 0 ? !errores.email && !errores.nombre && !errores.telefono && !errores.documento : true
+		paso === 0
+			? !errores.email && !errores.nombre && !errores.telefono && !errores.documento
+			: paso === 1
+				? entregaOk
+				: true
 	);
 	const ver = (e: string) => (intento ? e : '');
 
@@ -92,7 +176,14 @@
 				body: JSON.stringify({
 					medio: pago,
 					comprador: { nombre, email, telefono, documento },
-					items: carrito.lineas.map((l) => ({ slug: l.producto.slug, cantidad: l.cantidad })),
+					items: JSON.parse(items),
+					entrega,
+					destino:
+						entrega === 'domicilio'
+							? dom
+							: entrega === 'sucursal'
+								? { cp: cpSucursal.trim(), sucursal_id: sucursalId }
+								: null,
 					total,
 					anterior
 				})
@@ -124,6 +215,17 @@
 				aviso = {
 					titulo: 'Cambió un precio mientras comprabas',
 					texto: `El total ahora es ${formatPrecio(r.total)}. Revisá el resumen y volvé a confirmar.`
+				};
+				await invalidateAll();
+				// Si lo que cambió es el envío, se vuelve a cotizar.
+				if (entrega !== 'retiro' && destinoCotizar)
+					cot.pedir(JSON.parse(items), entrega, JSON.parse(destinoCotizar));
+			} else if (r?.motivo === 'envio') {
+				paso = 1;
+				intento = true;
+				aviso = {
+					titulo: 'Revisá la entrega',
+					texto: r.errores ? Object.values(r.errores).join(' ') : r.mensaje
 				};
 				await invalidateAll();
 			} else if (r?.motivo === 'datos') {
@@ -227,18 +329,150 @@
 					<Card padding="md">
 						<div class="ts flex flex-col gap-base">
 							<h2 class="ts type-heading-20">¿Cómo lo recibís?</h2>
-							<div class="ts flex items-center gap-half">
-								<Icon name="store" size={20} />
-								<div>
-									<p class="ts type-label-14-strong">Retiro en el local</p>
-									<p class="ts type-copy-14 color-subtle">
-										Gratis. Lo retirás con tu documento y el número de pedido.
-									</p>
+							{#if !catalogo.hayEnvios}
+								<div class="ts flex items-center gap-half">
+									<Icon name="store" size={20} />
+									<div>
+										<p class="ts type-label-14-strong">Retiro en el local</p>
+										<p class="ts type-copy-14 color-subtle">
+											Gratis. Lo retirás con tu documento y el número de pedido.
+										</p>
+									</div>
 								</div>
-							</div>
-							<Note variant="info">
-								Por ahora los pedidos se retiran en el local. Muy pronto, envíos a todo el país.
-							</Note>
+								<Note variant="info">Por ahora los pedidos se retiran en el local.</Note>
+							{:else}
+								<RadioGroup bind:value={entrega} aria-label="Cómo lo recibís">
+									<Radio
+										value="retiro"
+										label="Retiro en el local"
+										description="Gratis. Lo retirás con tu documento y el número de pedido."
+									/>
+									<Radio
+										value="domicilio"
+										label="Envío a domicilio"
+										description="Te lo lleva Andreani a tu casa o a tu trabajo."
+									/>
+									<Radio
+										value="sucursal"
+										label="Retiro en una sucursal de Andreani"
+										description="Lo pasás a buscar por la sucursal que elijas, con tu documento."
+									/>
+								</RadioGroup>
+
+								{#if entrega === 'domicilio'}
+									<div class="hl-dos">
+										<Input
+											label="Calle"
+											autocomplete="address-line1"
+											required
+											bind:value={dom.calle}
+											error={ver(erroresDom.calle)}
+										/>
+										<Input
+											label="Altura"
+											required
+											bind:value={dom.numero}
+											error={ver(erroresDom.numero)}
+										/>
+									</div>
+									<Input
+										label="Piso y departamento"
+										autocomplete="address-line2"
+										bind:value={dom.piso}
+										hint="Si no tiene, dejalo vacío."
+									/>
+									<div class="hl-dos">
+										<Input
+											label="Localidad"
+											autocomplete="address-level2"
+											required
+											bind:value={dom.localidad}
+											error={ver(erroresDom.localidad)}
+										/>
+										<Input
+											label="Código postal"
+											placeholder="Ej.: 3000"
+											inputmode="numeric"
+											autocomplete="postal-code"
+											maxlength={4}
+											required
+											bind:value={dom.cp}
+											error={ver(erroresDom.cp)}
+										/>
+									</div>
+									<Select
+										label="Provincia"
+										placeholder="Elegí la provincia"
+										searchable
+										required
+										options={PROVINCIAS.map((p) => ({ value: p, label: p }))}
+										bind:value={dom.provincia}
+										error={ver(erroresDom.provincia)}
+									/>
+								{:else if entrega === 'sucursal'}
+									<Input
+										label="Tu código postal"
+										placeholder="Ej.: 3000"
+										inputmode="numeric"
+										maxlength={4}
+										required
+										bind:value={cpSucursal}
+										error={errorSucursales}
+										hint="Te mostramos las sucursales de Andreani de esa zona."
+									/>
+									{#if buscando}
+										<p class="ts type-copy-14 color-subtle" aria-live="polite">
+											Buscando sucursales…
+										</p>
+									{:else if sucursales && sucursales.length === 0}
+										<Note variant="warning">
+											No encontramos sucursales de Andreani para ese código postal. Probá con uno
+											cercano o elegí el envío a domicilio.
+										</Note>
+									{:else if sucursales}
+										<Select
+											label="Sucursal"
+											placeholder="Elegí la sucursal"
+											required
+											options={sucursales.map((x) => ({
+												value: x.id,
+												label: x.nombre,
+												description: [x.direccion, x.localidad].filter(Boolean).join(', ')
+											}))}
+											bind:value={sucursalId}
+											error={ver(sucursalId ? '' : 'Elegí la sucursal donde retirás.')}
+										/>
+										{#if sucursalElegida}
+											<p class="ts type-copy-14 color-subtle">
+												{[
+													sucursalElegida.direccion,
+													sucursalElegida.localidad,
+													sucursalElegida.horario
+												]
+													.filter(Boolean)
+													.join(' · ')}
+											</p>
+										{/if}
+									{/if}
+								{/if}
+
+								{#if entrega !== 'retiro'}
+									<div aria-live="polite">
+										{#if cot.cargando}
+											<p class="ts type-copy-14 color-subtle">Calculando el envío…</p>
+										{:else if cot.error}
+											<Note variant="warning" title="No podemos calcular este envío">
+												{cot.error}
+											</Note>
+										{:else if cot.costo !== null}
+											<p class="ts flex items-center gap-quarter type-label-14-strong">
+												<Icon name="truck" size={16} />
+												Envío por Andreani: {cot.costo === 0 ? 'Gratis' : formatPrecio(cot.costo)}
+											</p>
+										{/if}
+									</div>
+								{/if}
+							{/if}
 						</div>
 					</Card>
 				{:else}
@@ -272,28 +506,33 @@
 									{#if pago === 'mercadopago'}
 										Al confirmar te llevamos a Mercado Pago para completar el pago de forma segura.
 									{:else}
-										Al confirmar te mostramos los datos de la cuenta. El pedido queda listo para
-										retirar cuando acreditamos el pago.
+										Al confirmar te mostramos los datos de la cuenta. {entrega === 'retiro'
+											? 'El pedido queda listo para retirar'
+											: 'Despachamos el pedido'} cuando acreditamos el pago.
 									{/if}
-								</Note>
-							{/if}
-							{#if aviso}
-								<Note variant="danger" title={aviso.titulo}>
-									{aviso.texto}
-									{#snippet actions()}
-										{#if aviso?.carrito}
-											<Button variant="secondary" size="sm" href="/carrito">Ir al carrito</Button>
-										{/if}
-									{/snippet}
 								</Note>
 							{/if}
 						</div>
 					</Card>
 				{/if}
 
+				{#if aviso}
+					<Note variant="danger" title={aviso.titulo}>
+						{aviso.texto}
+						{#snippet actions()}
+							{#if aviso?.carrito}
+								<Button variant="secondary" size="sm" href="/carrito">Ir al carrito</Button>
+							{/if}
+						{/snippet}
+					</Note>
+				{/if}
+
 				<div class="ts flex items-center justify-between gap-half">
 					{#if paso > 0}
-						<Button variant="ghost" onclick={() => ((paso -= 1), (intento = false))}>
+						<Button
+							variant="ghost"
+							onclick={() => ((paso -= 1), (intento = false), (aviso = null))}
+						>
 							{#snippet prefix()}<Icon name="arrow-left" size={16} />{/snippet}
 							Volver
 						</Button>
@@ -334,8 +573,19 @@
 							</div>
 						{/if}
 						<div class="ts flex justify-between">
-							<span>Retiro en el local</span>
-							<span>Gratis</span>
+							{#if entrega === 'retiro'}
+								<span>Retiro en el local</span>
+								<span>Gratis</span>
+							{:else}
+								<span>Envío por Andreani</span>
+								<span>
+									{cot.costo === null
+										? 'A calcular'
+										: cot.costo === 0
+											? 'Gratis'
+											: formatPrecio(cot.costo)}
+								</span>
+							{/if}
 						</div>
 					</div>
 					<div class="ts flex items-baseline justify-between">

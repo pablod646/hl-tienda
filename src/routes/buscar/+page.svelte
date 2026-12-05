@@ -16,7 +16,7 @@
 	} from '@taishods/ui';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
-	import { ENVIO_GRATIS_DESDE, type Producto } from '$lib/datos';
+	import type { Producto } from '$lib/datos';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { buscar } from '$lib/sku';
 
@@ -59,6 +59,8 @@
 	const poner = (clave: string, valor: string | null) =>
 		cambiar((p) => (valor ? p.set(clave, valor) : p.delete(clave)));
 
+	// El envío gratis lo define HL; con 0 no hay, y el filtro no se ofrece.
+	let gratisDesde = $derived(catalogo.envioGratisDesde);
 	let base = $derived(buscar(catalogo.visibles, q));
 	let resultados = $derived.by(() => {
 		const r = RANGOS.find((x) => x.id === rango);
@@ -71,7 +73,7 @@
 				(!marca('ofertas') || pctOferta(p) !== null) &&
 				(!marca('outlet') || !!p.outlet || !!p.liquidacion) &&
 				(!marca('mayorista') || (p.niveles?.length ?? 0) > 0) &&
-				(!marca('gratis') || p.precio >= ENVIO_GRATIS_DESDE)
+				(!marca('gratis') || !gratisDesde || p.precio >= gratisDesde)
 		);
 		if (orden === 'menor') return [...lista].sort((a, b) => a.precio - b.precio);
 		if (orden === 'mayor') return [...lista].sort((a, b) => b.precio - a.precio);
@@ -109,7 +111,9 @@
 		...(marca('mayorista')
 			? [{ texto: 'Precio mayorista', quitar: () => poner('mayorista', null) }]
 			: []),
-		...(marca('gratis') ? [{ texto: 'Envío gratis', quitar: () => poner('gratis', null) }] : [])
+		...(marca('gratis') && gratisDesde
+			? [{ texto: 'Envío gratis', quitar: () => poner('gratis', null) }]
+			: [])
 	]);
 
 	let titulo = $derived(
@@ -193,11 +197,13 @@
 				checked={marca('mayorista')}
 				onchange={(v) => poner('mayorista', v ? '1' : null)}
 			/>
-			<Checkbox
-				label="Envío gratis"
-				checked={marca('gratis')}
-				onchange={(v) => poner('gratis', v ? '1' : null)}
-			/>
+			{#if gratisDesde}
+				<Checkbox
+					label="Envío gratis"
+					checked={marca('gratis')}
+					onchange={(v) => poner('gratis', v ? '1' : null)}
+				/>
+			{/if}
 			<Checkbox
 				label="Outlet"
 				checked={marca('outlet')}
@@ -216,8 +222,8 @@
 			<p class="ts type-copy-14 color-subtle" aria-live="polite">
 				{resultados.length}
 				{resultados.length === 1 ? 'producto' : 'productos'}
-				{#if marca('gratis') || resultados.some((p) => p.precio >= ENVIO_GRATIS_DESDE)}
-					· envío gratis desde {formatPrecio(ENVIO_GRATIS_DESDE)}
+				{#if gratisDesde && (marca('gratis') || resultados.some((p) => p.precio >= gratisDesde))}
+					· envío gratis desde {formatPrecio(gratisDesde)}
 				{/if}
 			</p>
 		</div>

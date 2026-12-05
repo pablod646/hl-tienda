@@ -2,8 +2,7 @@
 	// El carrito se abre como panel lateral al agregar: se ve qué entró sin salir de la página.
 	import { Button, Drawer, EmptyState, NumberInput, Progress } from '@taishods/ui';
 	import { carrito } from '$lib/carrito.svelte';
-	import { imagenes } from '$lib/catalogo.svelte';
-	import { ENVIO_GRATIS_DESDE } from '$lib/datos';
+	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { formatPrecio } from '$lib/precio';
 </script>
 
@@ -16,19 +15,18 @@
 		/>
 	{:else}
 		<div class="ts flex flex-col gap-base">
-			<div class="ts flex flex-col gap-quarter">
-				{#if carrito.envioGratis}
-					<p class="ts type-label-14 color-success-900">Tenés envío gratis en esta compra.</p>
-				{:else}
-					<p class="ts type-label-14">
-						Te faltan <strong>{formatPrecio(carrito.faltaParaEnvioGratis)}</strong> para el envío gratis.
-					</p>
-				{/if}
-				<Progress
-					value={Math.min(100, (carrito.subtotal / ENVIO_GRATIS_DESDE) * 100)}
-					aria-label="Avance hacia el envío gratis"
-				/>
-			</div>
+			{#if catalogo.envioGratisDesde > 0}
+				<div class="ts flex flex-col gap-quarter">
+					{#if carrito.envioGratis}
+						<p class="ts type-label-14 color-success-900">Tenés envío gratis en esta compra.</p>
+					{:else}
+						<p class="ts type-label-14">
+							Te faltan <strong>{formatPrecio(carrito.faltaParaEnvioGratis)}</strong> para el envío gratis.
+						</p>
+					{/if}
+					<Progress value={carrito.avanceEnvioGratis} aria-label="Avance hacia el envío gratis" />
+				</div>
+			{/if}
 
 			{#each carrito.lineas as l (l.producto.slug)}
 				<div class="hl-linea">

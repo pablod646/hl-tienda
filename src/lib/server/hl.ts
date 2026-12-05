@@ -30,3 +30,27 @@ export async function hl<T = any>(
 		return { status: 502, cuerpo: null };
 	}
 }
+
+export type Envios = { disponible: boolean; gratisDesde: number };
+const SIN_ENVIOS: Envios = { disponible: false, gratisDesde: 0 };
+let enviosGuardados: { hasta: number; valor: Envios } | null = null;
+
+/**
+ * Si HL hace envíos hoy (hay una cuenta de Andreani conectada) y desde qué monto de productos
+ * el envío es gratis (0 = no hay envío gratis). Se guarda un minuto, como el catálogo. Sin HL,
+ * o si no contesta, no se ofrecen envíos: sólo retiro.
+ */
+export async function enviosDeHl(): Promise<Envios> {
+	if (enviosGuardados && enviosGuardados.hasta > Date.now()) return enviosGuardados.valor;
+	const r = await hl<{ envios?: Partial<Envios> }>('/api/tienda/pedidos');
+	const e = r.status === 200 ? r.cuerpo?.envios : null;
+	const valor: Envios = e
+		? {
+				disponible: !!e.disponible,
+				gratisDesde: Number(e.gratisDesde) > 0 ? Number(e.gratisDesde) : 0
+			}
+		: SIN_ENVIOS;
+	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
+	if (r.status === 200) enviosGuardados = { hasta: Date.now() + 60_000, valor };
+	return valor;
+}

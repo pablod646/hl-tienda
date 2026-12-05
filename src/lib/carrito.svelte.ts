@@ -1,6 +1,6 @@
 // ─── Carrito (prototipo): vive en el navegador ───
 import { catalogo } from './catalogo.svelte';
-import { ENVIO_GRATIS_DESDE, type Producto } from './datos';
+import type { Producto } from './datos';
 import { precioUnitario } from './precio';
 
 type Renglon = { slug: string; cantidad: number };
@@ -56,8 +56,17 @@ class Carrito {
 		this.lineas.reduce((t, l) => t + (l.producto.precio - l.unitario) * l.cantidad, 0)
 	);
 	kilos = $derived(this.lineas.reduce((t, l) => t + l.producto.peso * l.cantidad, 0));
-	envioGratis = $derived(this.subtotal >= ENVIO_GRATIS_DESDE);
-	faltaParaEnvioGratis = $derived(Math.max(0, ENVIO_GRATIS_DESDE - this.subtotal));
+	/** El envío gratis lo define HL (`catalogo.envioGratisDesde`; 0 = no hay). */
+	envioGratis = $derived(
+		catalogo.envioGratisDesde > 0 && this.subtotal >= catalogo.envioGratisDesde
+	);
+	faltaParaEnvioGratis = $derived(Math.max(0, catalogo.envioGratisDesde - this.subtotal));
+	/** Cuánto del camino al envío gratis lleva el carrito, de 0 a 100. */
+	avanceEnvioGratis = $derived(
+		catalogo.envioGratisDesde > 0
+			? Math.min(100, (this.subtotal / catalogo.envioGratisDesde) * 100)
+			: 0
+	);
 
 	cantidadDe(slug: string) {
 		return this.renglones.find((r) => r.slug === slug)?.cantidad ?? 0;

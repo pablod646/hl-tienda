@@ -12,6 +12,19 @@
 	// Pagado no es «pasá a buscarlo»: primero el depósito lo arma. HL avisa con `listo` cuando el
 	// bulto ya está en el mostrador.
 	let listo = $derived(p.estado === 'pagado' && !!p.listo && !p.a_revisar);
+	// Con envío: lo lleva Andreani. Despachado = ya se lo entregamos a ellos.
+	let conEnvio = $derived(p.entrega !== 'retiro');
+	let envio = $derived(p.envio_andreani ?? null);
+	let despachado = $derived(p.estado === 'pagado' && conEnvio && !!envio?.despachado_en);
+	let destino = $derived(envio?.destino ?? null);
+	let destinoTexto = $derived(
+		!destino
+			? ''
+			: destino.tipo === 'sucursal'
+				? `Sucursal de Andreani ${destino.nombre ?? ''}: ${[destino.direccion, destino.localidad, destino.provincia].filter(Boolean).join(', ')}`
+				: `${destino.calle} ${destino.numero}${destino.piso ? ', ' + destino.piso : ''}, ${destino.localidad}, ${destino.provincia} (${destino.cp})`
+	);
+	let eventos = $derived([...(envio?.seguimiento?.eventos ?? [])].reverse());
 
 	const TITULO = {
 		pagado: '¡Listo! Recibimos tu pago',
@@ -82,10 +95,12 @@
 		<div class="ts flex items-center gap-half flex-wrap">
 			<span class="ts type-label-14 color-subtle">Pedido N° {p.numero}</span>
 			<Badge variant={ESTADO[p.estado].variante}>
-				{listo ? 'Listo para retirar' : ESTADO[p.estado].texto}
+				{listo ? 'Listo para retirar' : despachado ? 'Despachado' : ESTADO[p.estado].texto}
 			</Badge>
 		</div>
-		<h1 class="ts type-heading-32">{listo ? 'Tu pedido está listo' : TITULO[p.estado]}</h1>
+		<h1 class="ts type-heading-32">
+			{listo ? 'Tu pedido está listo' : despachado ? 'Tu pedido está en camino' : TITULO[p.estado]}
+		</h1>
 	</div>
 
 	{#if p.estado === 'pagado'}
@@ -93,6 +108,29 @@
 			<Note variant="warning" title="Nos vamos a comunicar con vos">
 				Recibimos tu pago, pero tenemos que confirmar el stock de tu pedido. Te escribimos a
 				{p.email} para coordinar.
+			</Note>
+		{:else if despachado}
+			<Note variant="success" title="Ya se lo entregamos a Andreani">
+				{destino?.tipo === 'sucursal'
+					? 'Cuando llegue a la sucursal lo retirás con tu documento.'
+					: 'Te lo llevan a la dirección que cargaste.'}
+				{#if envio?.numero}
+					Número de envío: <strong>{envio.numero}</strong>.
+				{/if}
+				{#snippet actions()}
+					<Button variant="secondary" size="sm" onclick={actualizar} loading={actualizando}>
+						Actualizar
+					</Button>
+				{/snippet}
+			</Note>
+		{:else if conEnvio}
+			<Note variant="info" title="Estamos preparando tu pedido">
+				Cuando se lo entreguemos a Andreani vas a ver acá el número de envío y por dónde anda.
+				{#snippet actions()}
+					<Button variant="secondary" size="sm" onclick={actualizar} loading={actualizando}>
+						Actualizar
+					</Button>
+				{/snippet}
 			</Note>
 		{:else if listo}
 			<Note variant="success" title="Ya podés pasar a retirarlo">
@@ -186,6 +224,33 @@
 		</Note>
 	{/if}
 
+	{#if conEnvio && destinoTexto}
+		<Card padding="md">
+			<div class="ts flex flex-col gap-base">
+				<div class="ts flex flex-col gap-quarter">
+					<h2 class="ts type-heading-20">
+						{destino?.tipo === 'sucursal' ? 'Lo retirás en' : 'Lo enviamos a'}
+					</h2>
+					<p class="ts type-copy-14">{destinoTexto}</p>
+				</div>
+				{#if eventos.length}
+					<Separator />
+					<div class="ts flex flex-col gap-half">
+						<h3 class="ts type-label-14-strong">Seguimiento de Andreani</h3>
+						{#each eventos as ev (ev.fecha + ev.estado)}
+							<div class="ts flex justify-between gap-base type-copy-14">
+								<span class="ts min-w-0">
+									{ev.estado}{ev.sucursal ? ` · ${ev.sucursal}` : ''}
+								</span>
+								<span class="ts color-subtle flex-shrink-0">{fecha(ev.fecha)}</span>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		</Card>
+	{/if}
+
 	<Card padding="md">
 		<div class="ts flex flex-col gap-base">
 			<h2 class="ts type-heading-20">Tu pedido</h2>
@@ -208,7 +273,7 @@
 					</div>
 				{/if}
 				<div class="ts flex justify-between">
-					<span>{p.entrega === 'retiro' ? 'Retiro en el local' : 'Envío'}</span>
+					<span>{p.entrega === 'retiro' ? 'Retiro en el local' : 'Envío por Andreani'}</span>
 					<span>{p.envio > 0 ? formatPrecio(p.envio) : 'Gratis'}</span>
 				</div>
 			</div>

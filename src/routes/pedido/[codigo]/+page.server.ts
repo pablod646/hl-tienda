@@ -8,7 +8,7 @@ export type Pedido = {
 	medio: 'mercadopago' | 'transferencia';
 	nombre: string;
 	email: string;
-	entrega: string;
+	entrega: 'retiro' | 'domicilio' | 'sucursal';
 	productos: number;
 	descuento: number;
 	envio: number;
@@ -18,6 +18,27 @@ export type Pedido = {
 	a_revisar: boolean;
 	/** Retiro: el bulto ya está en el mostrador (HL lo manda desde la migración 20261205000004). */
 	listo?: boolean;
+	/** Envío por Andreani: a dónde va y por dónde anda. null si se retira en el local. */
+	envio_andreani?: {
+		destino: {
+			tipo: 'domicilio' | 'sucursal';
+			nombre?: string;
+			calle?: string;
+			numero?: string;
+			piso?: string;
+			direccion?: string;
+			localidad: string;
+			provincia: string;
+			cp: string;
+		} | null;
+		despachado_en: string | null;
+		numero: string | null;
+		seguimiento: {
+			estado: string;
+			entregado: boolean;
+			eventos: { fecha: string; estado: string; sucursal: string }[];
+		} | null;
+	} | null;
 	items: { titulo: string; codigo: string | null; cantidad: number; subtotal: number }[];
 	pagar: string | null;
 	transferencia: {

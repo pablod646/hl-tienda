@@ -51,12 +51,3 @@ export function pctOferta(p: Pick<Producto, 'precio' | 'precioAnterior'>): numbe
 export function conTransferencia(monto: number, pct: number): number {
 	return Math.round(monto * (1 - pct / 100));
 }
-
-/** Costo de envío INVENTADO para el prototipo: por peso y por zona del código postal. */
-export function cotizarEnvio(cp: string, kilos: number): { costo: number; dias: string } | null {
-	const n = Number(cp.replace(/\D/g, ''));
-	if (!n || cp.replace(/\D/g, '').length !== 4) return null;
-	const lejos = n < 2000 || n >= 4000;
-	const costo = 4200 + Math.ceil(kilos) * (lejos ? 950 : 520) + (lejos ? 2800 : 0);
-	return { costo, dias: lejos ? '4 a 6 días hábiles' : '2 a 3 días hábiles' };
-}

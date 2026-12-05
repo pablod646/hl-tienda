@@ -13,6 +13,8 @@ export const POST: RequestHandler = async ({ request, url }) => {
 			medio: e.medio,
 			comprador: e.comprador,
 			items: e.items,
+			entrega: e.entrega,
+			destino: e.destino,
 			total: e.total,
 			anterior: e.anterior,
 			sitio: url.origin

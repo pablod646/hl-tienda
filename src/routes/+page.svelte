@@ -2,7 +2,7 @@
 	import { Button, Card, CardGrid, Icon } from '@taishods/ui';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
-	import { ENVIO_GRATIS_DESDE, type Producto } from '$lib/datos';
+	import type { Producto } from '$lib/datos';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
@@ -39,8 +39,18 @@
 			<div class="hl-beneficio">
 				<Icon name="truck" size={22} />
 				<div>
-					<p class="ts type-label-14-strong">Envío gratis</p>
-					<p class="ts type-copy-14 color-subtle">Desde {formatPrecio(ENVIO_GRATIS_DESDE)}</p>
+					{#if catalogo.envioGratisDesde > 0}
+						<p class="ts type-label-14-strong">Envío gratis</p>
+						<p class="ts type-copy-14 color-subtle">
+							Desde {formatPrecio(catalogo.envioGratisDesde)}
+						</p>
+					{:else if catalogo.hayEnvios}
+						<p class="ts type-label-14-strong">Envíos a todo el país</p>
+						<p class="ts type-copy-14 color-subtle">Por Andreani, a domicilio o a sucursal</p>
+					{:else}
+						<p class="ts type-label-14-strong">Retiro en el local</p>
+						<p class="ts type-copy-14 color-subtle">Gratis, con tu documento</p>
+					{/if}
 				</div>
 			</div>
 			<div class="hl-beneficio">

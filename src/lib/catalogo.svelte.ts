@@ -21,7 +21,20 @@ class Catalogo {
 	/** % que se ahorra pagando al contado o por transferencia (el cargo de Mercado Pago). */
 	pagoMpPct = $state(0);
 
-	poner(d: { productos: Producto[]; categorias: Categoria[]; demo: boolean; pagoMpPct?: number }) {
+	/** Si hoy se hacen envíos (lo dice HL: hay cuenta de Andreani conectada). */
+	hayEnvios = $state(false);
+	/** Desde qué monto de productos el envío es gratis. 0 = no hay envío gratis. */
+	envioGratisDesde = $state(0);
+
+	poner(d: {
+		productos: Producto[];
+		categorias: Categoria[];
+		demo: boolean;
+		pagoMpPct?: number;
+		envios?: { disponible: boolean; gratisDesde: number };
+	}) {
+		this.hayEnvios = !!d.envios?.disponible;
+		this.envioGratisDesde = this.hayEnvios ? (d.envios?.gratisDesde ?? 0) : 0;
 		this.pagoMpPct = d.pagoMpPct ?? 0;
 		this.productos = d.productos;
 		this.categorias = d.categorias;

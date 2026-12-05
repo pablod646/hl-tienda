@@ -1,14 +1,16 @@
 <script lang="ts">
-	import { Button, Card, EmptyState, Icon, Input, NumberInput, Progress } from '@taishods/ui';
+	import { Button, Card, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
+	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
 	import { carrito } from '$lib/carrito.svelte';
-	import { imagenes } from '$lib/catalogo.svelte';
-	import { ENVIO_GRATIS_DESDE } from '$lib/datos';
-	import { cotizarEnvio, formatPrecio, precioDeNivel, proximoNivel } from '$lib/precio';
+	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { formatPrecio, precioDeNivel, proximoNivel } from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 
-	let cp = $state('');
-	let envio = $derived(cotizarEnvio(cp, carrito.kilos));
-	let costoEnvio = $derived(carrito.envioGratis ? 0 : (envio?.costo ?? null));
+	// El envío lo cotiza HL en Andreani: acá es orientativo, se elige y se confirma al comprar.
+	let items = $derived(
+		carrito.lineas.map((l) => ({ slug: l.producto.slug, cantidad: l.cantidad }))
+	);
+	let costoEnvio = $state<number | null>(null);
 </script>
 
 <svelte:head><title>Carrito — Herramientas Litoral</title></svelte:head>
@@ -20,7 +22,7 @@
 		<EmptyState
 			icon="shopping-cart"
 			title="Tu carrito está vacío"
-			description="Cuando sumes productos los vas a ver acá, con el envío calculado."
+			description="Cuando sumes productos los vas a ver acá."
 		>
 			{#snippet actions()}<Button variant="primary" href="/buscar">
 					Ver el catálogo
@@ -29,24 +31,26 @@
 	{:else}
 		<div class="hl-carrito">
 			<div class="ts flex flex-col gap-base min-w-0">
-				<Card variant="outline" padding="sm">
-					<div class="ts flex flex-col gap-half">
-						{#if carrito.envioGratis}
-							<p class="ts flex items-center gap-quarter type-label-14 color-success-900">
-								<Icon name="truck" size={16} /> Tenés envío gratis en esta compra.
-							</p>
-						{:else}
-							<p class="ts type-label-14">
-								Te faltan <strong>{formatPrecio(carrito.faltaParaEnvioGratis)}</strong> para el envío
-								gratis.
-							</p>
-						{/if}
-						<Progress
-							value={Math.min(100, (carrito.subtotal / ENVIO_GRATIS_DESDE) * 100)}
-							aria-label="Avance hacia el envío gratis"
-						/>
-					</div>
-				</Card>
+				{#if catalogo.envioGratisDesde > 0}
+					<Card variant="outline" padding="sm">
+						<div class="ts flex flex-col gap-half">
+							{#if carrito.envioGratis}
+								<p class="ts flex items-center gap-quarter type-label-14 color-success-900">
+									<Icon name="truck" size={16} /> Tenés envío gratis en esta compra.
+								</p>
+							{:else}
+								<p class="ts type-label-14">
+									Te faltan <strong>{formatPrecio(carrito.faltaParaEnvioGratis)}</strong> para el envío
+									gratis.
+								</p>
+							{/if}
+							<Progress
+								value={carrito.avanceEnvioGratis}
+								aria-label="Avance hacia el envío gratis"
+							/>
+						</div>
+					</Card>
+				{/if}
 
 				{#each carrito.lineas as l (l.producto.slug)}
 					{@const proximo = proximoNivel(l.producto, l.cantidad)}
@@ -115,25 +119,23 @@
 						<div class="ts flex justify-between type-copy-14">
 							<span>Envío</span>
 							<span>
-								{#if carrito.envioGratis}Gratis{:else if costoEnvio !== null}{formatPrecio(
-										costoEnvio
-									)}{:else}Ingresá tu código postal{/if}
+								{#if !catalogo.hayEnvios}
+									Retiro en el local
+								{:else if carrito.envioGratis || costoEnvio === 0}
+									Gratis
+								{:else if costoEnvio !== null}
+									{formatPrecio(costoEnvio)}
+								{:else}
+									Se calcula al comprar
+								{/if}
 							</span>
 						</div>
 					</div>
-					{#if !carrito.envioGratis}
-						<Input
-							label="Código postal"
-							placeholder="Ej.: 3000"
-							inputmode="numeric"
-							maxlength={4}
-							bind:value={cp}
-						/>
-						{#if envio}
-							<p class="ts type-copy-14 color-subtle">
-								Andreani a domicilio · llega en {envio.dias}
-							</p>
-						{/if}
+					{#if catalogo.hayEnvios && !carrito.envioGratis}
+						<CalcularEnvio {items} bind:costo={costoEnvio} />
+						<p class="ts type-copy-14 color-subtle">
+							Retirando en el local no pagás envío. Lo elegís al comprar.
+						</p>
 					{/if}
 					<div class="ts flex items-baseline justify-between">
 						<span class="ts type-label-14-strong">Total</span>

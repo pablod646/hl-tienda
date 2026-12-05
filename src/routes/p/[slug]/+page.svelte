@@ -22,11 +22,11 @@
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
-	import { CUOTAS, ENVIO_GRATIS_DESDE } from '$lib/datos';
+	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
+	import { CUOTAS } from '$lib/datos';
 	import {
 		ahorroDeNivel,
 		conTransferencia,
-		cotizarEnvio,
 		formatPrecio,
 		pctOferta,
 		precioDeNivel,
@@ -38,7 +38,6 @@
 	let p = $derived(catalogo.porSlug(page.params.slug ?? ''));
 
 	let cantidad = $state(1);
-	let cp = $state('');
 	let seccion = $state<string | string[]>('descripcion');
 	// Otra ficha: se vuelve a una unidad.
 	$effect(() => {
@@ -52,8 +51,7 @@
 	let niveles = $derived([...(p?.niveles ?? [])].sort((a, b) => a.desde - b.desde));
 	let proximo = $derived(p ? proximoNivel(p, cantidad) : null);
 	let nivelActivo = $derived(niveles.filter((n) => cantidad >= n.desde).at(-1));
-	let envio = $derived(p ? cotizarEnvio(cp, p.peso * cantidad) : null);
-	let gratis = $derived(total >= ENVIO_GRATIS_DESDE);
+	let gratis = $derived(catalogo.envioGratisDesde > 0 && total >= catalogo.envioGratisDesde);
 	let relacionados = $derived(
 		p
 			? catalogo.visibles
@@ -318,32 +316,17 @@
 						<p class="ts flex items-center gap-quarter type-label-14-strong">
 							<Icon name="truck" size={16} /> Envío y retiro
 						</p>
-						{#if gratis}
-							<p class="ts type-copy-14 color-success-900">
-								Esta compra tiene envío gratis a todo el país.
-							</p>
-						{/if}
-						<div class="hl-cp">
-							<Input
-								label="Tu código postal"
-								placeholder="Ej.: 3000"
-								inputmode="numeric"
-								maxlength={4}
-								bind:value={cp}
-							/>
-						</div>
-						{#if envio}
-							<p class="ts type-copy-14">
-								Andreani a domicilio:
-								<strong>{gratis ? 'Gratis' : formatPrecio(envio.costo)}</strong>
-								· llega en {envio.dias}
-							</p>
-						{:else if cp.length > 0}
-							<p class="ts type-copy-14 color-subtle">Escribí los 4 números de tu código postal.</p>
+						{#if catalogo.hayEnvios}
+							{#if gratis}
+								<p class="ts type-copy-14 color-success-900">Esta compra tiene envío gratis.</p>
+							{:else}
+								<div class="hl-cp">
+									<CalcularEnvio items={[{ slug: p.slug, cantidad }]} label="Tu código postal" />
+								</div>
+							{/if}
 						{/if}
 						<p class="ts flex items-center gap-quarter type-copy-14">
-							<Icon name="store" size={16} /> Retiro en el local: <strong>gratis</strong>, listo en
-							24 h
+							<Icon name="store" size={16} /> Retiro en el local: <strong>gratis</strong>
 						</p>
 					</div>
 				</Card>
