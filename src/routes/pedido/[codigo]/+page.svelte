@@ -9,6 +9,9 @@
 
 	let { data } = $props();
 	let p = $derived(data.pedido);
+	// Pagado no es «pasá a buscarlo»: primero el depósito lo arma. HL avisa con `listo` cuando el
+	// bulto ya está en el mostrador.
+	let listo = $derived(p.estado === 'pagado' && !!p.listo && !p.a_revisar);
 
 	const TITULO = {
 		pagado: '¡Listo! Recibimos tu pago',
@@ -78,9 +81,11 @@
 	<div class="ts flex flex-col gap-half">
 		<div class="ts flex items-center gap-half flex-wrap">
 			<span class="ts type-label-14 color-subtle">Pedido N° {p.numero}</span>
-			<Badge variant={ESTADO[p.estado].variante}>{ESTADO[p.estado].texto}</Badge>
+			<Badge variant={ESTADO[p.estado].variante}>
+				{listo ? 'Listo para retirar' : ESTADO[p.estado].texto}
+			</Badge>
 		</div>
-		<h1 class="ts type-heading-32">{TITULO[p.estado]}</h1>
+		<h1 class="ts type-heading-32">{listo ? 'Tu pedido está listo' : TITULO[p.estado]}</h1>
 	</div>
 
 	{#if p.estado === 'pagado'}
@@ -89,9 +94,19 @@
 				Recibimos tu pago, pero tenemos que confirmar el stock de tu pedido. Te escribimos a
 				{p.email} para coordinar.
 			</Note>
-		{:else}
+		{:else if listo}
 			<Note variant="success" title="Ya podés pasar a retirarlo">
-				Acercate al local con tu documento y el número de pedido ({p.numero}).
+				Acercate al local con tu documento y el número de pedido ({p.numero}). Te lo entregamos con
+				el documento que cargaste al comprar.
+			</Note>
+		{:else}
+			<Note variant="info" title="Estamos preparando tu pedido">
+				Todavía no pases a buscarlo: cuando esté listo para retirar lo vas a ver en esta página.
+				<span class="ts block mt-half">
+					<Button variant="secondary" size="sm" onclick={actualizar} loading={actualizando}>
+						Actualizar
+					</Button>
+				</span>
 			</Note>
 		{/if}
 	{:else if p.estado === 'pendiente' && p.medio === 'mercadopago'}

@@ -16,6 +16,8 @@ export type Pedido = {
 	vence_en: string | null;
 	pagado_en: string | null;
 	a_revisar: boolean;
+	/** Retiro: el bulto ya está en el mostrador (HL lo manda desde la migración 20261205000004). */
+	listo?: boolean;
 	items: { titulo: string; codigo: string | null; cantidad: number; subtotal: number }[];
 	pagar: string | null;
 	transferencia: {
