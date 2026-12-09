@@ -18,6 +18,7 @@
 	import { catalogo } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
 	import { formatPrecio, pctOferta } from '$lib/precio';
+	import { origenDe, rutaCategoria } from '$lib/sitio';
 	import { buscar } from '$lib/sku';
 
 	const RANGOS = [
@@ -136,9 +137,37 @@
 	]);
 
 	let filtrosAbiertos = $state(false);
+
+	// ─── Para Google ───
+	// Del buscador se indexa sólo el listado completo y cada categoría o subcategoría que
+	// existe y muestra algo. Cualquier otra combinación (texto buscado, marca, precio, orden…)
+	// son infinitas direcciones con los mismos productos: van con «noindex».
+	let soloCategoria = $derived(
+		[...sp.keys()].every((k) => k === 'cat' || k === 'sub') && (!sub || !!cat)
+	);
+	let seIndexa = $derived(
+		soloCategoria &&
+			resultados.length > 0 &&
+			(!cat || !!catalogo.categoria(cat)) &&
+			(!sub || !!catalogo.sub(cat, sub))
+	);
+	let canonica = $derived(origenDe(page.url) + (cat ? rutaCategoria(cat, sub) : '/buscar'));
+	let bajada = $derived.by(() => {
+		const de = [...new Set(resultados.map((p) => p.marca).filter(Boolean))].slice(0, 4);
+		const cuantos = `${resultados.length} ${resultados.length === 1 ? 'producto' : 'productos'}`;
+		return `${titulo} en Herramientas Litoral: ${cuantos}${de.length ? ` de ${de.join(', ')}` : ''}. Envío a todo el país, retiro en el local y precio por cantidad.`;
+	});
 </script>
 
-<svelte:head><title>{titulo} — Herramientas Litoral</title></svelte:head>
+<svelte:head>
+	<title>{titulo} — Herramientas Litoral</title>
+	{#if seIndexa}
+		<link rel="canonical" href={canonica} />
+		<meta name="description" content={bajada} />
+	{:else}
+		<meta name="robots" content="noindex, follow" />
+	{/if}
+</svelte:head>
 
 {#snippet filtros()}
 	<div class="ts flex flex-col gap-section">

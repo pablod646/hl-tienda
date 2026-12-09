@@ -34,6 +34,7 @@
 		proximoNivel
 	} from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
+	import { jsonLd, origenDe, rutaCategoria } from '$lib/sitio';
 
 	let p = $derived(catalogo.porSlug(page.params.slug ?? ''));
 
@@ -60,7 +61,8 @@
 			: []
 	);
 	// ─── Para compartir y para Google ───
-	let direccion = $derived(page.url.origin + page.url.pathname);
+	let origen = $derived(origenDe(page.url));
+	let direccion = $derived(origen + page.url.pathname);
 	let bajada = $derived(
 		p ? (p.resumen || p.descripcion[0] || p.titulo).replace(/\s+/g, ' ').slice(0, 200) : ''
 	);
@@ -68,7 +70,7 @@
 	let fotoCompartir = $derived(p ? new URL(imagenes(p)[0], page.url.origin).href : '');
 	let datosProducto = $derived(
 		p
-			? JSON.stringify({
+			? jsonLd({
 					'@context': 'https://schema.org',
 					'@type': 'Product',
 					name: p.titulo,
@@ -87,10 +89,26 @@
 							? 'https://schema.org/UsedCondition'
 							: 'https://schema.org/NewCondition'
 					}
-					// Un «<» dentro del JSON cerraría la etiqueta: se escapa.
-				}).replace(/</g, '\\u003c')
+				})
 			: ''
 	);
+	// Las migas, para que Google las muestre en el resultado en lugar de la dirección.
+	let datosMigas = $derived.by(() => {
+		if (!p) return '';
+		const madre = catalogo.categoria(p.categoria);
+		const hija = p.sub ? catalogo.sub(p.categoria, p.sub) : undefined;
+		const pasos = [
+			{ name: 'Inicio', item: origen + '/' },
+			...(madre ? [{ name: madre.nombre, item: origen + rutaCategoria(p.categoria) }] : []),
+			...(hija ? [{ name: hija.nombre, item: origen + rutaCategoria(p.categoria, p.sub) }] : []),
+			{ name: p.titulo, item: direccion }
+		];
+		return jsonLd({
+			'@context': 'https://schema.org',
+			'@type': 'BreadcrumbList',
+			itemListElement: pasos.map((x, i) => ({ '@type': 'ListItem', position: i + 1, ...x }))
+		});
+	});
 	let enCarrito = $derived(p ? carrito.cantidadDe(p.slug) : 0);
 	let disponible = $derived(p ? Math.max(0, p.stock - enCarrito) : 0);
 
@@ -123,7 +141,8 @@
 		<meta name="twitter:description" content={bajada} />
 		<meta name="twitter:image" content={fotoCompartir} />
 		<!-- Para Google: el producto con su precio y si hay stock. -->
-		{@html `<script type="application/ld+json">${datosProducto}</` + `script>`}
+		{@html datosProducto}
+		{@html datosMigas}
 	{/if}
 </svelte:head>
 

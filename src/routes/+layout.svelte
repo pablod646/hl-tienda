@@ -6,6 +6,7 @@
 	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
+	import { origenDe } from '$lib/sitio';
 
 	let { data, children } = $props();
 
@@ -21,8 +22,11 @@
 	<title>Herramientas Litoral — Tienda</title>
 	<meta property="og:site_name" content="Herramientas Litoral" />
 	<meta property="og:locale" content="es_AR" />
-	<!-- La ficha de un producto pone la suya (su resumen): dos descripciones confunden a Google. -->
-	{#if !page.url.pathname.startsWith('/p/')}
+	<!-- La ficha y el buscador ponen la suya: dos descripciones confunden a Google. -->
+	{#if page.url.pathname === '/' || page.url.pathname === '/categorias'}
+		<link rel="canonical" href={origenDe(page.url) + page.url.pathname} />
+	{/if}
+	{#if !page.url.pathname.startsWith('/p/') && page.url.pathname !== '/buscar'}
 		<meta
 			name="description"
 			content="Herramientas eléctricas, manuales y de taller con envío a todo el país y precios por cantidad."

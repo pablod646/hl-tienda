@@ -17,3 +17,18 @@ npm install
 npm run dev
 npm run check
 ```
+
+## Google (indexación)
+
+- **`PUBLIC_SITIO_URL`** es el dominio definitivo (`https://…`, sin barra al final). Se carga
+  **sólo en Production y sólo el día que se abre la tienda**. Mientras falte —o si se entra por
+  otro dominio, como un alias de Vercel— todo se sirve con `x-robots-tag: noindex` y
+  `/robots.txt` cierra el paso (`src/hooks.server.ts`, `src/lib/sitio.ts`).
+- Con la variable: `/robots.txt` deja afuera carrito, pago, pedidos y cuenta y apunta a
+  `/sitemap.xml`, que se arma del catálogo (inicio, categorías con stock y cada producto).
+- Un producto que no existe o se pausó contesta **404** (`p/[slug]/+page.server.ts`).
+- Del buscador se indexan sólo `/buscar` y cada categoría o subcategoría
+  (`/buscar?cat=…[&sub=…]`); cualquier otro filtro, orden o texto va con `noindex`.
+- La ficha lleva los datos estructurados del producto (el precio es el principal de la página,
+  el de Mercado Pago) y las migas.
+- Al abrir: dar de alta el dominio en Google Search Console y enviarle `/sitemap.xml`.
