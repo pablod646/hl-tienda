@@ -8,6 +8,11 @@ export function skuPublico(sku: string): string {
 	return sku.replace(/^\d+-/, '').toUpperCase();
 }
 
+/** «Ingco · ID7118-4»; sin marca cargada, sólo el modelo (sin un punto suelto adelante). */
+export function marcaYModelo(p: Pick<Producto, 'marca' | 'sku'>): string {
+	return [p.marca, skuPublico(p.sku)].filter(Boolean).join(' · ');
+}
+
 const plano = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 /** Para comparar códigos: sin guiones ni espacios, `id 7118-4` = `ID71184`. */
 const soloCodigo = (s: string) => plano(s).replace(/[^a-z0-9]/g, '');

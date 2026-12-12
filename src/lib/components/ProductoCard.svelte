@@ -23,7 +23,7 @@
 	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	import type { Producto } from '$lib/datos';
 	import { conTransferencia, formatPrecio, nivelesQueBajan, pctOferta } from '$lib/precio';
-	import { skuPublico } from '$lib/sku';
+	import { marcaYModelo } from '$lib/sku';
 
 	let { producto: p }: { producto: Producto } = $props();
 
@@ -128,7 +128,7 @@
 			{/if}
 		</div>
 
-		<p class="ts type-label-12 color-subtle">{p.marca} · {skuPublico(p.sku)}</p>
+		<p class="ts type-label-12 color-subtle">{marcaYModelo(p)}</p>
 		<h3 class="ts type-copy-14 hl-dos-lineas">{p.titulo}</h3>
 
 		<!-- En oferta, el precio de siempre tachado; el de hoy en grande y el de transferencia. -->

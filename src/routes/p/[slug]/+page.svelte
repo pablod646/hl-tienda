@@ -198,7 +198,7 @@
 						{/if}
 						{#if oferta}<Badge variant="danger" fill="solid">Oferta −{oferta} %</Badge>{/if}
 						<span class="ts type-label-12 color-subtle">
-							{p.marca} · Modelo {skuPublico(p.sku)}
+							{p.marca ? p.marca + ' · ' : ''}Modelo {skuPublico(p.sku)}
 							{#if p.vendidos > 0}· {p.vendidos} vendidos{/if}
 						</span>
 					</div>

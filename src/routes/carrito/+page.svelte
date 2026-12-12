@@ -5,7 +5,7 @@
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { formatPrecio, pctOferta, precioEnNivel, proximoNivel } from '$lib/precio';
-	import { skuPublico } from '$lib/sku';
+	import { marcaYModelo } from '$lib/sku';
 
 	// El envío lo cotiza HL en Andreani: acá es orientativo, se elige y se confirma al comprar.
 	let items = $derived(
@@ -67,7 +67,7 @@
 								{l.producto.titulo}
 							</a>
 							<p class="ts type-label-12 color-subtle">
-								{l.producto.marca} · {skuPublico(l.producto.sku)}
+								{marcaYModelo(l.producto)}
 							</p>
 							{#if enOferta && l.producto.precioNormal}
 								<p class="ts flex items-center flex-wrap gap-quarter type-label-12 color-subtle">

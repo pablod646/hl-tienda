@@ -6,7 +6,7 @@
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
-	import { buscar, skuPublico } from '$lib/sku';
+	import { buscar, marcaYModelo } from '$lib/sku';
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
 
@@ -94,7 +94,7 @@
 							<img src={imagenes(p)[0]} alt="" width="40" height="40" />
 							<span class="ts flex flex-col min-w-0 flex-1">
 								<span class="ts type-copy-14 truncate">{p.titulo}</span>
-								<span class="ts type-label-12 color-subtle">{p.marca} · {skuPublico(p.sku)}</span>
+								<span class="ts type-label-12 color-subtle">{marcaYModelo(p)}</span>
 							</span>
 							<span class="ts type-label-14-strong">{formatPrecio(p.precio)}</span>
 						</a>
