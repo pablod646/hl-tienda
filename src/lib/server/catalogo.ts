@@ -94,7 +94,8 @@ export async function leerCatalogo(): Promise<Catalogo> {
 		const productos: Producto[] = filas.map((f) => {
 			const precio = conMp(Number(f.precio));
 			// A cuánto se ve hoy en Mercado Libre (nuestra publicación Clásica activa más barata).
-			const ml = Number(f.precio_ml_hoy ?? 0);
+			// Hasta que la base tenga esa columna (migración de ofertas), vale la referencia anterior.
+			const ml = Number(('precio_ml_hoy' in f ? f.precio_ml_hoy : f.precio_ml) ?? 0);
 			// La oferta vigente: HL manda el % y el precio limpio ya rebajado; el del sitio sale de
 			// ése con la misma cuenta que el precio normal.
 			const o = f.oferta as { pct: number; hasta: string; precio: number } | null | undefined;
