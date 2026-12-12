@@ -49,6 +49,13 @@ class Carrito {
 			})
 			.filter((l) => l.cantidad > 0)
 	);
+	/** Productos del carrito cuya oferta terminó con la página abierta: subieron de precio. */
+	subieron = $derived(
+		this.lineas.flatMap((l) => {
+			const v = catalogo.vencidas.get(l.producto.slug);
+			return v ? [{ slug: l.producto.slug, titulo: l.producto.titulo, ...v }] : [];
+		})
+	);
 	unidades = $derived(this.lineas.reduce((t, l) => t + l.cantidad, 0));
 	subtotal = $derived(this.lineas.reduce((t, l) => t + l.subtotal, 0));
 	/** Lo que se ahorra por comprar por cantidad, contra el precio de una unidad. */

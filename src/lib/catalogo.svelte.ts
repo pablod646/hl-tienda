@@ -3,9 +3,36 @@
 // pantallas y el carrito leen de este mismo lugar. Es el mismo para todos los visitantes
 // (publicaciones públicas), por eso puede vivir en un módulo.
 import type { Categoria, Producto } from './datos';
+import { conOfertaVigente } from './precio';
+import { reloj } from './reloj.svelte';
 
 class Catalogo {
-	productos = $state.raw<Producto[]>([]);
+	/** Como llegan del servidor: precio normal y, si tiene, su oferta. */
+	#crudos = $state.raw<Producto[]>([]);
+	// Cuántas ofertas ya terminaron: cambia sólo en el momento en que una llega a su fin, y ahí
+	// los productos vuelven solos a su precio normal (no se recalculan a cada segundo).
+	#terminadas = $derived(
+		this.#crudos.filter((p) => p.oferta && new Date(p.oferta.hasta).getTime() <= reloj.ahora).length
+	);
+	/** Los productos como se venden ahora: con el precio de su oferta mientras dura. */
+	productos = $derived.by(() => {
+		void this.#terminadas;
+		const ahora = reloj.ya();
+		return this.#crudos.map((p) => conOfertaVigente(p, ahora));
+	});
+	/**
+	 * Las ofertas que terminaron con la página abierta (el servidor sólo manda las vigentes):
+	 * por producto, el precio que tenía y el que tiene ahora. Para avisar en el carrito y el pago.
+	 */
+	vencidas = $derived.by(() => {
+		void this.#terminadas;
+		const ahora = reloj.ya();
+		const m = new Map<string, { antes: number; ahora: number }>();
+		for (const p of this.#crudos)
+			if (p.oferta && new Date(p.oferta.hasta).getTime() <= ahora)
+				m.set(p.slug, { antes: p.oferta.precio, ahora: p.precio });
+		return m;
+	});
 	categorias = $state.raw<Categoria[]>([]);
 	/** Se están mostrando los datos inventados (no hay base conectada). */
 	demo = $state(false);
@@ -15,6 +42,9 @@ class Catalogo {
 	 * stock no se muestra en ningún listado; quien entra directo a la ficha la ve como pausada.
 	 */
 	visibles = $derived(this.productos.filter((p) => p.stock > 0));
+
+	/** Hay al menos una oferta vigente para mostrar. */
+	hayOfertas = $derived(this.visibles.some((p) => !!p.oferta && !p.outlet));
 
 	marcas = $derived([...new Set(this.visibles.map((p) => p.marca).filter(Boolean))].sort());
 
@@ -32,11 +62,13 @@ class Catalogo {
 		demo: boolean;
 		pagoMpPct?: number;
 		envios?: { disponible: boolean; gratisDesde: number };
+		ahora?: number;
 	}) {
+		reloj.sincronizar(d.ahora);
 		this.hayEnvios = !!d.envios?.disponible;
 		this.envioGratisDesde = this.hayEnvios ? (d.envios?.gratisDesde ?? 0) : 0;
 		this.pagoMpPct = d.pagoMpPct ?? 0;
-		this.productos = d.productos;
+		this.#crudos = d.productos;
 		this.categorias = d.categorias;
 		this.demo = d.demo;
 	}

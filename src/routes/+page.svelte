@@ -8,7 +8,13 @@
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
 
 	let normales = $derived(catalogo.visibles.filter((p) => !p.outlet));
-	let ofertas = $derived(normales.filter((p) => pctOferta(p)).slice(0, 4));
+	// Las que terminan antes, primero.
+	let ofertas = $derived(
+		normales
+			.filter((p) => pctOferta(p))
+			.sort((a, b) => (a.oferta?.hasta ?? '').localeCompare(b.oferta?.hasta ?? ''))
+			.slice(0, 4)
+	);
 	// Con ventas registradas, los más vendidos; si no, lo último que se publicó.
 	let hayVentas = $derived(normales.some((p) => p.vendidos > 0));
 	let destacados = $derived(
@@ -32,7 +38,9 @@
 			</p>
 			<div class="ts flex flex-wrap gap-half">
 				<Button variant="primary" size="lg" href="/buscar">Ver el catálogo</Button>
-				<Button variant="secondary" size="lg" href="/buscar?ofertas=1">Ofertas de la semana</Button>
+				{#if catalogo.hayOfertas}
+					<Button variant="secondary" size="lg" href="/buscar?ofertas=1">Ver las ofertas</Button>
+				{/if}
 			</div>
 		</div>
 		<div class="hl-beneficios">

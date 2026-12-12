@@ -290,7 +290,17 @@
 	<div class="hl-listado">
 		<aside class="hl-lateral" aria-label="Filtros">{@render filtros()}</aside>
 		<div class="ts min-w-0">
-			{#if resultados.length === 0}
+			{#if resultados.length === 0 && marca('ofertas') && !catalogo.hayOfertas}
+				<EmptyState
+					icon="percent"
+					title="Ahora no hay ofertas"
+					description="Cuando haya una, la vas a ver acá. Mientras tanto, mirá el catálogo."
+				>
+					{#snippet actions()}
+						<Button variant="primary" href="/buscar">Ver el catálogo</Button>
+					{/snippet}
+				</EmptyState>
+			{:else if resultados.length === 0}
 				<EmptyState
 					icon="search-x"
 					title="No encontramos productos con esos filtros"

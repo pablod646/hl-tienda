@@ -6,6 +6,7 @@
 	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
+	import { reloj } from '$lib/reloj.svelte';
 	import { origenDe } from '$lib/sitio';
 
 	let { data, children } = $props();
@@ -16,6 +17,8 @@
 	$effect.pre(() => catalogo.poner(data));
 
 	$effect(() => carrito.cargar());
+	// El reloj de las ofertas: cuentas regresivas y vuelta al precio normal cuando terminan.
+	$effect(() => reloj.arrancar());
 </script>
 
 <svelte:head>
@@ -59,7 +62,9 @@
 			<div class="ts flex flex-col gap-half">
 				<p class="ts type-label-14-strong">Comprar</p>
 				<a class="ts type-copy-14 color-subtle" href="/buscar">Todos los productos</a>
-				<a class="ts type-copy-14 color-subtle" href="/buscar?ofertas=1">Ofertas</a>
+				{#if catalogo.hayOfertas}
+					<a class="ts type-copy-14 color-subtle" href="/buscar?ofertas=1">Ofertas</a>
+				{/if}
 				<a class="ts type-copy-14 color-subtle" href="/buscar?outlet=1">Outlet</a>
 			</div>
 			<div class="ts flex flex-col gap-half">

@@ -10,16 +10,25 @@
 	//
 	// Cada foto se pide recién cuando hace falta: al cargar, sólo la primera; al acercar el mouse
 	// o el dedo, también las vecinas de la que se está mirando.
-	import { Badge, Card, CardMedia, Carousel, CarouselSlide, Icon } from '@taishods/ui';
+	import {
+		Badge,
+		Card,
+		CardMedia,
+		Carousel,
+		CarouselSlide,
+		Icon,
+		VisuallyHidden
+	} from '@taishods/ui';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	import type { Producto } from '$lib/datos';
-	import { conTransferencia, formatPrecio, pctOferta } from '$lib/precio';
+	import { conTransferencia, formatPrecio, nivelesQueBajan, pctOferta } from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 
 	let { producto: p }: { producto: Producto } = $props();
 
 	let oferta = $derived(pctOferta(p));
-	let primerNivel = $derived([...(p.niveles ?? [])].sort((a, b) => a.desde - b.desde)[0]);
+	let primerNivel = $derived(nivelesQueBajan(p)[0]);
 
 	// En la tarjeta, la principal y las cuatro siguientes: el resto se ve en la ficha.
 	const MAX_FOTOS = 5;
@@ -52,61 +61,67 @@
 	onpointerenter={() => (activa = true)}
 	ontouchstart={() => (activa = true)}
 >
-	{#if fotos.length > 1}
-		<!-- El riel del carrusel recorta lo que se sale (es un área que se desplaza), y el
+	<div class="hl-zona-foto">
+		{#if oferta && p.oferta}
+			<!-- Sobre la foto: a la izquierda cuánto baja, a la derecha cuánto le queda. -->
+			<div class="hl-sobre-foto">
+				<Badge variant="danger" fill="solid" size="sm">Oferta −{oferta} %</Badge>
+				<OfertaReloj hasta={p.oferta.hasta} />
+			</div>
+		{/if}
+		{#if fotos.length > 1}
+			<!-- El riel del carrusel recorta lo que se sale (es un área que se desplaza), y el
 		     ambilight se sale a propósito. Por eso va afuera del riel, DETRÁS de la foto: el mismo CardMedia
 		     del DS con la foto que se está mirando, del que sólo se usa el resplandor. -->
-		<div class="hl-marco">
-			<Carousel label={`Fotos de ${p.titulo}`} loop showIndicators={false} bind:index={actual}>
-				{#each fotos as foto, i (foto)}
-					<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
-						<a
-							href={`/p/${p.slug}`}
-							tabindex="-1"
-							aria-hidden="true"
-							class="hl-foto"
-							class:hl-cubre={p.ajustes?.[foto] === 'cubrir'}
-							class:hl-blanca={p.ajustes?.[foto] === 'contener'}
-						>
-							<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
-							{#if i === actual || pedidas[foto]}
-								<CardMedia src={foto} alt="" aspect="1/1" />
-							{/if}
-						</a>
-					</CarouselSlide>
-				{/each}
-			</Carousel>
-			<CardMedia src={fotos[actual]} alt="" aspect="1/1" ambilight class="hl-resplandor" />
-			<!-- Los puntos son propios: el DS reserva lugar para las flechas a los costados y en una
+			<div class="hl-marco">
+				<Carousel label={`Fotos de ${p.titulo}`} loop showIndicators={false} bind:index={actual}>
+					{#each fotos as foto, i (foto)}
+						<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
+							<a
+								href={`/p/${p.slug}`}
+								tabindex="-1"
+								aria-hidden="true"
+								class="hl-foto"
+								class:hl-cubre={p.ajustes?.[foto] === 'cubrir'}
+								class:hl-blanca={p.ajustes?.[foto] === 'contener'}
+							>
+								<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
+								{#if i === actual || pedidas[foto]}
+									<CardMedia src={foto} alt="" aspect="1/1" />
+								{/if}
+							</a>
+						</CarouselSlide>
+					{/each}
+				</Carousel>
+				<CardMedia src={fotos[actual]} alt="" aspect="1/1" ambilight class="hl-resplandor" />
+				<!-- Los puntos son propios: el DS reserva lugar para las flechas a los costados y en una
 			     tarjeta angosta pasa al contador «1 / 5». Acá las flechas van encima de la foto y
 			     cinco puntos entran siempre. Son sólo una seña: se pasa con las flechas o el dedo. -->
-			<div class="hl-puntos" aria-hidden="true">
-				{#each fotos as foto, i (foto)}
-					<span class:activo={i === actual}></span>
-				{/each}
+				<div class="hl-puntos" aria-hidden="true">
+					{#each fotos as foto, i (foto)}
+						<span class:activo={i === actual}></span>
+					{/each}
+				</div>
 			</div>
-		</div>
-	{:else}
-		<a
-			href={`/p/${p.slug}`}
-			tabindex="-1"
-			aria-hidden="true"
-			class="hl-foto"
-			class:hl-cubre={p.ajustes?.[fotos[0]] === 'cubrir'}
-			class:hl-blanca={p.ajustes?.[fotos[0]] === 'contener'}
-		>
-			<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight />
-		</a>
-	{/if}
+		{:else}
+			<a
+				href={`/p/${p.slug}`}
+				tabindex="-1"
+				aria-hidden="true"
+				class="hl-foto"
+				class:hl-cubre={p.ajustes?.[fotos[0]] === 'cubrir'}
+				class:hl-blanca={p.ajustes?.[fotos[0]] === 'contener'}
+			>
+				<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight />
+			</a>
+		{/if}
+	</div>
 	<a href={`/p/${p.slug}`} class="ts flex flex-col gap-quarter p-half hl-cuerpo">
 		<div class="ts flex flex-wrap gap-quarter hl-etiquetas">
 			{#if p.outlet}
 				<Badge variant="warning" size="sm">Outlet · {p.outlet.estado}</Badge>
 			{:else if p.liquidacion}
 				<Badge variant="warning" size="sm">Outlet</Badge>
-			{/if}
-			{#if oferta}
-				<Badge variant="danger" fill="solid" size="sm">{oferta} % OFF</Badge>
 			{/if}
 			{#if primerNivel}
 				<Badge variant="info" size="sm">Mayorista desde {primerNivel.desde} u.</Badge>
@@ -116,15 +131,23 @@
 		<p class="ts type-label-12 color-subtle">{p.marca} · {skuPublico(p.sku)}</p>
 		<h3 class="ts type-copy-14 hl-dos-lineas">{p.titulo}</h3>
 
-		<!-- Tres precios: el anterior tachado, el de la tienda en grande y el de transferencia. -->
+		<!-- En oferta, el precio de siempre tachado; el de hoy en grande y el de transferencia. -->
 		<div class="ts flex flex-col">
-			{#if oferta && p.precioAnterior}
-				<s class="ts type-copy-12 color-subtle">{formatPrecio(p.precioAnterior)}</s>
+			{#if oferta && p.precioNormal}
+				<s class="ts type-copy-12 color-subtle">
+					<VisuallyHidden>Antes:</VisuallyHidden>
+					{formatPrecio(p.precioNormal)}
+				</s>
 			{/if}
 			<span class="ts type-heading-20">{formatPrecio(p.precio)}</span>
 			{#if catalogo.pagoMpPct > 0}
 				<span class="ts type-label-12 color-success-900">
 					{formatPrecio(conTransferencia(p.precio, catalogo.pagoMpPct))} con transferencia
+				</span>
+			{/if}
+			{#if p.precioMl && p.precioMl > p.precio}
+				<span class="ts type-label-12 color-subtle">
+					En Mercado Libre <s>{formatPrecio(p.precioMl)}</s>
 				</span>
 			{/if}
 		</div>
@@ -164,6 +187,33 @@
 	}
 	.hl-marco {
 		position: relative;
+	}
+	.hl-zona-foto {
+		position: relative;
+		container-type: inline-size;
+	}
+	/* En la tarjeta angosta (dos por fila en el celular) las dos etiquetas no entran en un
+	   renglón: la cuenta regresiva baja, y sigue contra la derecha. */
+	@container (max-width: 190px) {
+		.hl-sobre-foto {
+			flex-direction: column;
+		}
+		.hl-sobre-foto > :global(:last-child:not(:first-child)) {
+			align-self: flex-end;
+		}
+	}
+	/* Las etiquetas de la oferta van encima de la foto y no frenan el clic ni el deslizado. */
+	.hl-sobre-foto {
+		position: absolute;
+		top: 8px;
+		left: 8px;
+		right: 8px;
+		z-index: 6;
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 4px;
+		pointer-events: none;
 	}
 	:global(.hl-tarjeta .hl-resplandor) {
 		position: absolute;

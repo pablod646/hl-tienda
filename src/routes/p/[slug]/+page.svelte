@@ -1,4 +1,5 @@
 <script lang="ts">
+	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	// Ficha de producto: todo lo que decide la compra entra sin bajar — fotos, precio, cuotas,
 	// stock, envío a su código postal y el botón. Lo demás va abajo.
 	import { page } from '$app/state';
@@ -29,7 +30,8 @@
 		conTransferencia,
 		formatPrecio,
 		pctOferta,
-		precioDeNivel,
+		precioEnNivel,
+		nivelesQueBajan,
 		precioUnitario,
 		proximoNivel
 	} from '$lib/precio';
@@ -49,7 +51,7 @@
 	let oferta = $derived(p ? pctOferta(p) : null);
 	let unitario = $derived(p ? precioUnitario(p, cantidad) : 0);
 	let total = $derived(unitario * cantidad);
-	let niveles = $derived([...(p?.niveles ?? [])].sort((a, b) => a.desde - b.desde));
+	let niveles = $derived(p ? nivelesQueBajan(p) : []);
 	let proximo = $derived(p ? proximoNivel(p, cantidad) : null);
 	let nivelActivo = $derived(niveles.filter((n) => cantidad >= n.desde).at(-1));
 	let gratis = $derived(catalogo.envioGratisDesde > 0 && total >= catalogo.envioGratisDesde);
@@ -194,7 +196,7 @@
 						{:else if p.liquidacion}
 							<Badge variant="warning">Outlet</Badge>
 						{/if}
-						{#if oferta}<Badge variant="danger" fill="solid">{oferta} % OFF</Badge>{/if}
+						{#if oferta}<Badge variant="danger" fill="solid">Oferta −{oferta} %</Badge>{/if}
 						<span class="ts type-label-12 color-subtle">
 							{p.marca} · Modelo {skuPublico(p.sku)}
 							{#if p.vendidos > 0}· {p.vendidos} vendidos{/if}
@@ -212,14 +214,27 @@
 				{/if}
 
 				<div class="ts flex flex-col gap-quarter">
-					{#if oferta && p.precioAnterior}
-						<s class="ts type-copy-14 color-subtle">{formatPrecio(p.precioAnterior)}</s>
+					<!-- Los escalones: Mercado Libre, el precio de siempre de la tienda y el de hoy. -->
+					{#if p.precioMl && p.precioMl > unitario}
+						<p class="ts type-copy-14 color-subtle">
+							En Mercado Libre <s>{formatPrecio(p.precioMl)}</s>
+							{#if p.stock > 0}
+								<span class="ts type-label-14 color-success-900">
+									· Ahorrás {formatPrecio(p.precioMl - unitario)} contra Mercado Libre
+								</span>
+							{/if}
+						</p>
+					{/if}
+					{#if oferta && p.precioNormal && p.oferta}
+						<p class="ts type-copy-14 color-subtle">
+							Precio de la tienda <s>{formatPrecio(p.precioNormal)}</s>
+						</p>
 					{/if}
 					<div class="ts flex items-baseline flex-wrap gap-half">
 						<span class="hl-precio">{formatPrecio(unitario)}</span>
 						{#if unitario < p.precio}
 							<span class="ts type-label-14 color-success-900">
-								precio por {cantidad} unidades · antes {formatPrecio(p.precio)}
+								c/u llevando {cantidad} · una sola, {formatPrecio(p.precio)}
 							</span>
 						{/if}
 					</div>
@@ -232,6 +247,10 @@
 								al contado o por transferencia
 							</span>
 						</p>
+					{/if}
+					<!-- Cuánto le queda a la oferta: debajo del precio que se paga, sin partir los escalones. -->
+					{#if oferta && p.oferta && p.stock > 0}
+						<OfertaReloj hasta={p.oferta.hasta} variante="ficha" />
 					{/if}
 					<p class="ts type-copy-14 color-subtle">
 						Hasta {CUOTAS} cuotas de {formatPrecio(unitario / CUOTAS)} con Mercado Pago · precio final
@@ -267,20 +286,22 @@
 										card
 										value={String(n.desde)}
 										label={`Desde ${n.desde} u.`}
-										description={`${formatPrecio(precioDeNivel(p.precio, n))} c/u`}
+										description={`${formatPrecio(precioEnNivel(p, n))} c/u`}
 										disabled={n.desde > disponible}
 									>
-										<span class="ts type-label-12 color-success-900">
-											−{ahorroDeNivel(p.precio, n)} %
-										</span>
+										{#if ahorroDeNivel(p, n) > 0}
+											<span class="ts type-label-12 color-success-900">
+												−{ahorroDeNivel(p, n)} %
+											</span>
+										{/if}
 									</Radio>
 								{/each}
 							</RadioGroup>
-							{#if proximo && proximo.desde <= disponible}
+							{#if proximo && proximo.desde <= disponible && precioEnNivel(p, proximo) < unitario}
 								<p class="ts type-copy-14 color-subtle">
 									Sumá {proximo.desde - cantidad}
 									{proximo.desde - cantidad === 1 ? 'unidad' : 'unidades'} más y cada una te queda en
-									<strong>{formatPrecio(precioDeNivel(p.precio, proximo))}</strong>.
+									<strong>{formatPrecio(precioEnNivel(p, proximo))}</strong>.
 								</p>
 							{/if}
 						</div>

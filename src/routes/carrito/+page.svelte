@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Button, Card, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
+	import { Badge, Button, Card, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
+	import OfertaTerminada from '$lib/components/OfertaTerminada.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
-	import { formatPrecio, precioDeNivel, proximoNivel } from '$lib/precio';
+	import { formatPrecio, pctOferta, precioEnNivel, proximoNivel } from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 
 	// El envío lo cotiza HL en Andreani: acá es orientativo, se elige y se confirma al comprar.
@@ -52,8 +53,11 @@
 					</Card>
 				{/if}
 
+				<OfertaTerminada />
+
 				{#each carrito.lineas as l (l.producto.slug)}
 					{@const proximo = proximoNivel(l.producto, l.cantidad)}
+					{@const enOferta = pctOferta(l.producto)}
 					<div class="hl-linea">
 						<a href={`/p/${l.producto.slug}`}>
 							<img src={imagenes(l.producto)[0]} alt="" width="96" height="96" />
@@ -65,6 +69,12 @@
 							<p class="ts type-label-12 color-subtle">
 								{l.producto.marca} · {skuPublico(l.producto.sku)}
 							</p>
+							{#if enOferta && l.producto.precioNormal}
+								<p class="ts flex items-center flex-wrap gap-quarter type-label-12 color-subtle">
+									<Badge variant="danger" fill="solid" size="sm">Oferta −{enOferta} %</Badge>
+									Precio de la tienda <s>{formatPrecio(l.producto.precioNormal)}</s>
+								</p>
+							{/if}
 							{#if l.unitario < l.producto.precio}
 								<p class="ts type-label-12 color-success-900">
 									Precio por cantidad: {formatPrecio(l.unitario)} c/u (antes {formatPrecio(
@@ -72,10 +82,10 @@
 									)})
 								</p>
 							{/if}
-							{#if proximo && proximo.desde <= l.producto.stock}
+							{#if proximo && proximo.desde <= l.producto.stock && precioEnNivel(l.producto, proximo) < l.unitario}
 								<p class="ts type-label-12 color-subtle">
 									Con {proximo.desde} unidades, cada una a {formatPrecio(
-										precioDeNivel(l.producto.precio, proximo)
+										precioEnNivel(l.producto, proximo)
 									)}.
 								</p>
 							{/if}

@@ -4,5 +4,6 @@ import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async () => {
 	const [catalogo, envios] = await Promise.all([leerCatalogo(), enviosDeHl()]);
-	return { ...catalogo, envios };
+	// `ahora`: la hora de la tienda, para que las ofertas no dependan del reloj del dispositivo.
+	return { ...catalogo, envios, ahora: Date.now() };
 };

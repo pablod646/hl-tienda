@@ -161,7 +161,9 @@
 		>
 			Más categorías
 		</a>
-		<a href="/buscar?ofertas=1" class="hl-categoria hl-destacada">Ofertas</a>
+		{#if catalogo.hayOfertas}
+			<a href="/buscar?ofertas=1" class="hl-categoria hl-destacada">Ofertas</a>
+		{/if}
 		<a href="/buscar?outlet=1" class="hl-categoria hl-destacada">Outlet</a>
 	</nav>
 </header>
@@ -180,15 +182,17 @@
 				<Icon name="chevron-right" size={16} />
 			</a>
 		{/each}
-		<a
-			href="/buscar?ofertas=1"
-			class="hl-menu-item hl-destacada"
-			onclick={() => (menuAbierto = false)}
-		>
-			<Icon name="percent" size={20} />
-			<span class="ts type-copy-16 flex-1">Ofertas</span>
-			<Icon name="chevron-right" size={16} />
-		</a>
+		{#if catalogo.hayOfertas}
+			<a
+				href="/buscar?ofertas=1"
+				class="hl-menu-item hl-destacada"
+				onclick={() => (menuAbierto = false)}
+			>
+				<Icon name="percent" size={20} />
+				<span class="ts type-copy-16 flex-1">Ofertas</span>
+				<Icon name="chevron-right" size={16} />
+			</a>
+		{/if}
 		<a
 			href="/buscar?outlet=1"
 			class="hl-menu-item hl-destacada"

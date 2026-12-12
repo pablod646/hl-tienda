@@ -93,12 +93,20 @@ export async function leerCatalogo(): Promise<Catalogo> {
 
 		const productos: Producto[] = filas.map((f) => {
 			const precio = conMp(Number(f.precio));
-			// El tachado: nuestra publicación de ML más cara, sin descuento. Sólo si es mayor.
-			const ml = Number(f.precio_ml ?? 0);
+			// A cuánto se ve hoy en Mercado Libre (nuestra publicación Clásica activa más barata).
+			const ml = Number(f.precio_ml_hoy ?? 0);
+			// La oferta vigente: HL manda el % y el precio limpio ya rebajado; el del sitio sale de
+			// ése con la misma cuenta que el precio normal.
+			const o = f.oferta as { pct: number; hasta: string; precio: number } | null | undefined;
+			const enOferta = o ? conMp(Number(o.precio)) : 0;
 			return {
 				...producto(f),
 				precio,
-				precioAnterior: ml > precio ? ml : undefined,
+				oferta:
+					o && enOferta > 0 && enOferta < precio
+						? { pct: Number(o.pct), precio: enOferta, hasta: o.hasta }
+						: undefined,
+				precioMl: ml > 0 ? ml : undefined,
 				niveles: (f.niveles as any[]).map((n): Nivel =>
 					n.tipo === 'precio'
 						? { desde: n.desde, precio: conMp(Number(n.valor)) }

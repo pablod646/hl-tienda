@@ -12,6 +12,15 @@ export type Nivel =
 export type EstadoOutlet =
 	'Caja abierta' | 'Detalle estético' | 'Reacondicionado' | 'Le falta una pieza';
 
+export type Oferta = { pct: number; precio: number; hasta: string };
+
+/** Para los datos de ejemplo: una oferta que termina en `dias` días. */
+const enOferta = (normal: number, conOferta: number, dias: number): Oferta => ({
+	pct: Math.round((1 - conOferta / normal) * 100),
+	precio: conOferta,
+	hasta: new Date(Date.now() + dias * 86_400_000).toISOString()
+});
+
 export type Producto = {
 	slug: string;
 	/** Código del producto. En los datos de ejemplo trae el prefijo interno de HL (`30-`). */
@@ -31,10 +40,17 @@ export type Producto = {
 	ajustes?: Record<string, 'contener' | 'cubrir'>;
 	videos?: string[];
 	garantia?: string;
-	/** Precio final, con IVA. */
+	/**
+	 * Precio final de una unidad, con IVA: lo que se paga HOY. Con una oferta vigente es el
+	 * precio en oferta (lo pone `catalogo`, que lo devuelve al normal cuando la oferta termina).
+	 */
 	precio: number;
-	/** Precio antes de la oferta, si está en oferta. */
-	precioAnterior?: number;
+	/** El precio sin la oferta. Sólo está mientras hay una oferta vigente. */
+	precioNormal?: number;
+	/** La oferta de la publicación: % de descuento, su precio y cuándo termina (fecha ISO). */
+	oferta?: Oferta;
+	/** A cuánto se ve hoy en Mercado Libre nuestra publicación de ese producto. */
+	precioMl?: number;
 	niveles?: Nivel[];
 	stock: number;
 	/** Peso del bulto final, en kg: de acá sale el costo de envío. */
@@ -150,8 +166,9 @@ const EJEMPLOS: Producto[] = [
 		marca: 'Ingco',
 		titulo: 'Taladro percutor 13 mm 710 W con velocidad variable y reversa',
 		categoria: 'electricas',
-		precio: 84990,
-		precioAnterior: 99990,
+		precio: 99990,
+		oferta: enOferta(99990, 84990, 2.5),
+		precioMl: 112900,
 		niveles: [
 			{ desde: 3, pct: 5 },
 			{ desde: 6, pct: 9 },
@@ -220,8 +237,8 @@ const EJEMPLOS: Producto[] = [
 		marca: 'Bahco',
 		titulo: 'Sierra circular 185 mm 1400 W con guía paralela',
 		categoria: 'electricas',
-		precio: 148000,
-		precioAnterior: 172000,
+		precio: 172000,
+		oferta: enOferta(172000, 148000, 0.4),
 		stock: 9,
 		peso: 5.2,
 		resumen: 'Corte hasta 65 mm de profundidad y bisel regulable hasta 45°.',
@@ -350,8 +367,8 @@ const EJEMPLOS: Producto[] = [
 		marca: 'Ingco',
 		titulo: 'Caja de herramientas 19" con bandeja y organizadores',
 		categoria: 'taller',
-		precio: 34900,
-		precioAnterior: 39900,
+		precio: 39900,
+		oferta: enOferta(39900, 34900, 6),
 		stock: 28,
 		peso: 3.1,
 		resumen: 'Bandeja removible, dos organizadores en la tapa y cierres metálicos.',
@@ -388,8 +405,8 @@ const EJEMPLOS: Producto[] = [
 		marca: 'Duff',
 		titulo: 'Hidrolavadora 1800 W 140 bar con manguera de 8 m',
 		categoria: 'jardin',
-		precio: 214000,
-		precioAnterior: 249000,
+		precio: 249000,
+		oferta: enOferta(249000, 214000, 20),
 		stock: 14,
 		peso: 9.5,
 		resumen: '140 bar, manguera de 8 m y depósito de detergente incorporado.',
@@ -457,7 +474,6 @@ const EJEMPLOS: Producto[] = [
 				'Unidad sin uso. La caja está abierta y con un golpe en una esquina; el equipo y los accesorios están completos.',
 			garantia: '6 meses'
 		},
-		precioAnterior: 74900,
 		vendidos: 0
 	},
 	{
@@ -500,7 +516,6 @@ const EJEMPLOS: Producto[] = [
 				'Funciona perfecto. No trae el protector plástico del cabezal; el resto está completo.',
 			garantia: '3 meses'
 		},
-		precioAnterior: 112000,
 		vendidos: 0
 	},
 	{

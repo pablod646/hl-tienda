@@ -1,4 +1,5 @@
 <script lang="ts">
+	import OfertaTerminada from '$lib/components/OfertaTerminada.svelte';
 	// Compra en una sola página, por pasos: datos → entrega → pago. Se compra como invitado; el
 	// resumen queda siempre a la vista. Al confirmar, el pedido lo crea HL (que vuelve a calcular
 	// los precios y reserva el stock) y se sigue en Mercado Pago o en la página del pedido.
@@ -159,6 +160,9 @@
 
 	let enviando = $state(false);
 	let aviso = $state<{ titulo: string; texto: string; carrito?: boolean } | null>(null);
+	// Si una oferta terminó mientras se compraba, no se confirma hasta que la persona vio el aviso.
+	let subidasVistas = $state(0);
+	let faltaVerSubida = $derived(carrito.subieron.length > subidasVistas);
 
 	async function confirmar() {
 		enviando = true;
@@ -516,6 +520,10 @@
 					</Card>
 				{/if}
 
+				<OfertaTerminada
+					onentendido={faltaVerSubida ? () => (subidasVistas = carrito.subieron.length) : undefined}
+				/>
+
 				{#if aviso}
 					<Note variant="danger" title={aviso.titulo}>
 						{aviso.texto}
@@ -544,7 +552,7 @@
 						size="lg"
 						type="submit"
 						loading={enviando}
-						disabled={enviando || (paso === 2 && !sePuedePagar)}
+						disabled={enviando || (paso === 2 && (!sePuedePagar || faltaVerSubida))}
 					>
 						{paso < 2 ? 'Continuar' : `Confirmar compra · ${formatPrecio(total)}`}
 					</Button>
