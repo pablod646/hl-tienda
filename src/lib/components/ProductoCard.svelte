@@ -74,7 +74,7 @@
 		     ambilight se sale a propósito. Por eso va afuera del riel, DETRÁS de la foto: el mismo CardMedia
 		     del DS con la foto que se está mirando, del que sólo se usa el resplandor. -->
 			<div class="hl-marco">
-				<Carousel label={`Fotos de ${p.titulo}`} loop showIndicators={false} bind:index={actual}>
+				<Carousel label={`Fotos de ${p.titulo}`} loop bind:index={actual}>
 					{#each fotos as foto, i (foto)}
 						<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
 							<a
@@ -94,14 +94,6 @@
 					{/each}
 				</Carousel>
 				<CardMedia src={fotos[actual]} alt="" aspect="1/1" ambilight class="hl-resplandor" />
-				<!-- Los puntos son propios: el DS reserva lugar para las flechas a los costados y en una
-			     tarjeta angosta pasa al contador «1 / 5». Acá las flechas van encima de la foto y
-			     cinco puntos entran siempre. Son sólo una seña: se pasa con las flechas o el dedo. -->
-				<div class="hl-puntos" aria-hidden="true">
-					{#each fotos as foto, i (foto)}
-						<span class:activo={i === actual}></span>
-					{/each}
-				</div>
 			</div>
 		{:else}
 			<a
@@ -258,31 +250,14 @@
 			pointer-events: auto;
 		}
 	}
-	.hl-puntos {
+	/* Los puntos (o el «1 / 5» si no entran) del DS, sobre el borde de abajo de la foto. */
+	:global(.hl-tarjeta .carousel-dots:not([hidden])),
+	:global(.hl-tarjeta .carousel-counter:not([hidden])) {
 		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 8px;
+		left: 50%;
+		bottom: 4px;
 		z-index: 5;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		gap: 5px;
-		pointer-events: none;
-	}
-	.hl-puntos span {
-		width: 6px;
-		height: 6px;
-		border-radius: 999px;
-		background: var(--color-gray-1000);
-		opacity: 0.3;
-		transition:
-			width 0.2s,
-			opacity 0.2s;
-	}
-	.hl-puntos span.activo {
-		width: 16px;
-		opacity: 0.9;
+		transform: translateX(-50%);
 	}
 	.hl-cuerpo {
 		color: inherit;
