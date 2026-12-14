@@ -61,13 +61,14 @@
 	onpointerenter={() => (activa = true)}
 	ontouchstart={() => (activa = true)}
 >
-	<div class="hl-zona-foto">
-		{#if oferta && p.oferta}
-			<!-- Sobre la foto: a la izquierda cuánto baja, a la derecha cuánto le queda. -->
-			<div class="hl-sobre-foto">
-				<Badge variant="danger" fill="solid" size="sm">Oferta −{oferta} %</Badge>
-				<OfertaReloj hasta={p.oferta.hasta} />
-			</div>
+	<div class="ts relative">
+		{#if oferta}
+			<!-- Sobre la foto va sólo cuánto baja: en la tarjeta angosta (dos por fila en el celular)
+			     no entra nada más sin taparla. Cuánto le queda va abajo, con el precio. El lector de
+			     pantalla lo lee en el enlace del cuerpo. -->
+			<span class="ts absolute top-8 start-8 z-10 flex pointer-events-none" aria-hidden="true">
+				<Badge variant="danger" fill="solid" size="sm">−{oferta} %</Badge>
+			</span>
 		{/if}
 		{#if fotos.length > 1}
 			<!-- El riel del carrusel recorta lo que se sale (es un área que se desplaza), y el
@@ -125,6 +126,9 @@
 
 		<!-- En oferta, el precio de siempre tachado; el de hoy en grande y el de transferencia. -->
 		<div class="ts flex flex-col">
+			{#if oferta}
+				<VisuallyHidden>Oferta, {oferta} % menos.</VisuallyHidden>
+			{/if}
 			{#if oferta && p.precioNormal}
 				<s class="ts type-copy-12 color-subtle">
 					<VisuallyHidden>Antes:</VisuallyHidden>
@@ -143,6 +147,10 @@
 				</span>
 			{/if}
 		</div>
+
+		{#if oferta && p.oferta}
+			<OfertaReloj hasta={p.oferta.hasta} />
+		{/if}
 
 		{#if catalogo.envioGratisDesde > 0 && p.precio >= catalogo.envioGratisDesde}
 			<p class="ts flex items-center gap-quarter type-label-12 color-success-900">
@@ -179,33 +187,6 @@
 	}
 	.hl-marco {
 		position: relative;
-	}
-	.hl-zona-foto {
-		position: relative;
-		container-type: inline-size;
-	}
-	/* En la tarjeta angosta (dos por fila en el celular) las dos etiquetas no entran en un
-	   renglón: la cuenta regresiva baja, y sigue contra la derecha. */
-	@container (max-width: 190px) {
-		.hl-sobre-foto {
-			flex-direction: column;
-		}
-		.hl-sobre-foto > :global(:last-child:not(:first-child)) {
-			align-self: flex-end;
-		}
-	}
-	/* Las etiquetas de la oferta van encima de la foto y no frenan el clic ni el deslizado. */
-	.hl-sobre-foto {
-		position: absolute;
-		top: 8px;
-		left: 8px;
-		right: 8px;
-		z-index: 6;
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		gap: 4px;
-		pointer-events: none;
 	}
 	:global(.hl-tarjeta .hl-resplandor) {
 		position: absolute;

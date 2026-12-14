@@ -1,17 +1,19 @@
 <script lang="ts">
-	// Cuánto le queda a una oferta. En la tarjeta es una etiqueta corta («2 d 14 h»); en la ficha,
-	// la cuenta completa con días, horas, minutos y segundos. La cuenta se muestra sólo en la
-	// última semana (antes no apura a nadie) y recién en el navegador: el servidor no tiene un
-	// reloj que corra. Mientras tanto, y cuando falta más de una semana, la ficha dice hasta
-	// cuándo dura («Oferta hasta el 20/12»); la tarjeta no muestra nada.
-	// El DS no trae un componente de cuenta regresiva: la etiqueta es su Badge y los casilleros
-	// de la ficha están armados con sus utilidades.
-	import { Badge, Icon } from '@taishods/ui';
+	// Cuánto le queda a una oferta. En la tarjeta es un renglón corto debajo del precio (un reloj
+	// y «2 d 14 h»: con dos tarjetas por fila a 320 px quedan unos 85 px, no entra una palabra
+	// más); en la ficha, la cuenta completa con días, horas, minutos y segundos. La cuenta se
+	// muestra sólo en la última semana (antes no apura a nadie) y recién en el navegador: el
+	// servidor no tiene un reloj que corra. Mientras tanto, y cuando falta más de una semana, la
+	// ficha dice hasta cuándo dura («Oferta hasta el 20/12»); la tarjeta no muestra nada.
+	// El renglón de la tarjeta existe desde antes de que corra el reloj (min-h-16, una línea):
+	// así la tarjeta no salta cuando aparece. No lleva role="timer": hay uno por tarjeta y va
+	// dentro de un enlace; el lector de pantalla lee la frase larga.
+	// El DS no trae un componente de cuenta regresiva: está armado con sus utilidades.
+	import { Icon, VisuallyHidden } from '@taishods/ui';
 	import { diaDeFin, enUltimaSemana, restante, restanteCorto, type Restante } from '$lib/precio';
 	import { reloj } from '$lib/reloj.svelte';
 
-	let { hasta, variante = 'etiqueta' }: { hasta: string; variante?: 'etiqueta' | 'ficha' } =
-		$props();
+	let { hasta, variante = 'tarjeta' }: { hasta: string; variante?: 'tarjeta' | 'ficha' } = $props();
 
 	let r = $derived(restante(hasta, reloj.ahora));
 	let visible = $derived(reloj.montado && enUltimaSemana(r));
@@ -41,15 +43,14 @@
 	let leido = $derived(frase(r));
 </script>
 
-{#if variante === 'etiqueta'}
-	{#if visible}
-		<span role="timer" aria-label={leido}>
-			<Badge variant="default" fill="solid" size="sm">
-				{#snippet prefix()}<Icon name="clock" size={12} />{/snippet}
-				{restanteCorto(r)}
-			</Badge>
-		</span>
-	{/if}
+{#if variante === 'tarjeta'}
+	<p class="ts flex items-center gap-quarter min-h-16 min-w-0 type-label-12 color-danger-900">
+		{#if visible}
+			<Icon name="clock" size={14} class="flex-shrink-0" aria-hidden="true" />
+			<span class="ts truncate tabular-nums" aria-hidden="true">{restanteCorto(r)}</span>
+			<VisuallyHidden>{leido}.</VisuallyHidden>
+		{/if}
+	</p>
 {:else if visible}
 	<div class="ts flex items-center gap-half flex-wrap" role="timer" aria-label={leido}>
 		<span class="ts type-label-14-strong color-danger-900" aria-hidden="true">Termina en</span>
