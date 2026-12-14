@@ -141,6 +141,11 @@
 					{formatPrecio(conTransferencia(p.precio, catalogo.pagoMpPct))} con transferencia
 				</span>
 			{/if}
+			{#if catalogo.maxCuotas}
+				<span class="ts type-label-12 color-subtle">
+					Hasta {catalogo.maxCuotas.cuotas} cuotas fijas
+				</span>
+			{/if}
 			{#if p.precioMl && p.precioMl > p.precio}
 				<span class="ts type-label-12 color-subtle">
 					En Mercado Libre <s>{formatPrecio(p.precioMl)}</s>

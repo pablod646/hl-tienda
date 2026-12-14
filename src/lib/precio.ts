@@ -145,3 +145,24 @@ export function diaDeFin(hasta: string, ahora: number): string {
 export function conTransferencia(monto: number, pct: number): number {
 	return Math.round(monto * (1 - pct / 100));
 }
+
+// ─── Cuotas con Mercado Pago ───
+//
+// COPIA de `totalEnCuotas` de HL (src/lib/tienda/pedido.ts, con sus tests): el total en N cuotas
+// es el que le deja a la tienda lo mismo que un pago después de lo que cobra Mercado Pago. Tiene
+// que dar el mismo número que HL, peso por peso: si cambia allá, se copia acá.
+
+/** Una cantidad de cuotas que ofrece la tienda y lo que cobra Mercado Pago por ofrecerla (con IVA). */
+export type OpcionCuotas = { cuotas: number; costo_pct: number };
+
+/** El total en N cuotas a partir del total en un pago con Mercado Pago. Redondeado a pesos. */
+export function totalEnCuotas(total1: number, pagoMpPct: number, costoPct: number): number {
+	const t = Math.round(total1 * 100);
+	const c1 = Math.round(pagoMpPct * 100);
+	const f = Math.round(costoPct * 100);
+	const den = 10000 - c1 - f;
+	if (!(f > 0) || den <= 0) return Math.round(total1);
+	const num = t * (10000 - c1);
+	const centavos = Math.floor((2 * num + den) / (2 * den));
+	return Math.floor((centavos + 50) / 100);
+}

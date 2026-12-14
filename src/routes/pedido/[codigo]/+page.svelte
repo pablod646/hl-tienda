@@ -276,6 +276,11 @@
 					<span>{p.entrega === 'retiro' ? 'Retiro en el local' : 'Envío por Andreani'}</span>
 					<span>{p.envio > 0 ? formatPrecio(p.envio) : 'Gratis'}</span>
 				</div>
+				{#if p.cuotas && (p.recargo ?? 0) > 0}
+					<div class="ts flex justify-between">
+						<span>Financiación {p.cuotas} cuotas</span><span>{formatPrecio(p.recargo ?? 0)}</span>
+					</div>
+				{/if}
 			</div>
 			<div class="ts flex items-baseline justify-between">
 				<span class="ts type-label-14-strong">Total</span>

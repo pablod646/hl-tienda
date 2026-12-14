@@ -151,7 +151,6 @@ export const CATEGORIAS_DEMO: Categoria[] = [
 ];
 
 export const ENVIO_GRATIS_DESDE = 120000;
-export const CUOTAS = 6;
 
 const base = (potencia: string, garantia = '12 meses'): [string, string][] => [
 	['Potencia', potencia],

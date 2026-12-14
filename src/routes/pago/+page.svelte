@@ -26,7 +26,7 @@
 		type Entrega,
 		type Sucursal
 	} from '$lib/envio.svelte';
-	import { conTransferencia, formatPrecio } from '$lib/precio';
+	import { conTransferencia, formatPrecio, totalEnCuotas } from '$lib/precio';
 
 	let { data } = $props();
 
@@ -136,7 +136,24 @@
 		pago === 'transferencia' ? baseDto - conTransferencia(baseDto, catalogo.pagoMpPct) : 0
 	);
 	let pctTexto = $derived(catalogo.pagoMpPct.toLocaleString('es-AR', { maximumFractionDigits: 2 }));
-	let total = $derived(carrito.subtotal - dtoPago + costoEnvio);
+	// Cuotas con Mercado Pago: el total en N cuotas lleva el recargo que cubre lo que cobra MP
+	// (la misma cuenta que hace HL al crear el pedido).
+	let cuotasElegidas = $state('1');
+	let opcionCuotas = $derived(
+		pago === 'mercadopago'
+			? (catalogo.cuotas.find((c) => String(c.cuotas) === cuotasElegidas) ?? null)
+			: null
+	);
+	$effect(() => {
+		// Si la opción ya no se ofrece (o se cambió a transferencia), vuelve a un pago.
+		if (cuotasElegidas !== '1' && !opcionCuotas) cuotasElegidas = '1';
+	});
+	const enCuotas = (c: { costo_pct: number }) =>
+		totalEnCuotas(baseDto, catalogo.pagoMpPct, c.costo_pct);
+	let total = $derived(
+		opcionCuotas ? enCuotas(opcionCuotas) : carrito.subtotal - dtoPago + costoEnvio
+	);
+	let recargoCuotas = $derived(opcionCuotas ? total - baseDto : 0);
 
 	const emailOk = $derived(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()));
 	const numerosDoc = $derived(documento.replace(/\D/g, '').length);
@@ -189,6 +206,7 @@
 								? { cp: cpSucursal.trim(), sucursal_id: sucursalId }
 								: null,
 					total,
+					cuotas: opcionCuotas ? opcionCuotas.cuotas : 1,
 					anterior
 				})
 			});
@@ -506,6 +524,36 @@
 										/>
 									{/if}
 								</RadioGroup>
+								{#if pago === 'mercadopago' && catalogo.cuotas.length > 0}
+									<div class="ts flex flex-col gap-half">
+										<RadioGroup
+											bind:value={cuotasElegidas}
+											label="¿En cuántas cuotas?"
+											hint="El costo financiero lo cobra Mercado Pago y ya está en el total. Con American Express, en un pago."
+										>
+											<Radio
+												value="1"
+												label="1 pago"
+												description={`Total ${formatPrecio(baseDto)}`}
+											/>
+											{#each catalogo.cuotas as c (c.cuotas)}
+												{@const t = enCuotas(c)}
+												<Radio
+													value={String(c.cuotas)}
+													label={`${c.cuotas} cuotas fijas de ${formatPrecio(t / c.cuotas)}`}
+													description={`Total ${formatPrecio(t)}`}
+												/>
+											{/each}
+										</RadioGroup>
+										<p class="ts type-copy-12 color-subtle">
+											{#if catalogo.pagoMpPct > 0}
+												Precio de contado o por transferencia: {formatPrecio(
+													conTransferencia(baseDto, catalogo.pagoMpPct)
+												)}.
+											{/if}
+										</p>
+									</div>
+								{/if}
 								<Note variant="info">
 									{#if pago === 'mercadopago'}
 										Al confirmar te llevamos a Mercado Pago para completar el pago de forma segura.
@@ -535,7 +583,7 @@
 					</Note>
 				{/if}
 
-				<div class="ts flex items-center justify-between gap-half">
+				<div class="ts flex flex-wrap items-center justify-between gap-half">
 					{#if paso > 0}
 						<Button
 							variant="ghost"
@@ -580,6 +628,7 @@
 								<span>Descuento por transferencia</span><span>−{formatPrecio(dtoPago)}</span>
 							</div>
 						{/if}
+
 						<div class="ts flex justify-between">
 							{#if entrega === 'retiro'}
 								<span>Retiro en el local</span>
@@ -595,6 +644,12 @@
 								</span>
 							{/if}
 						</div>
+						{#if recargoCuotas > 0}
+							<div class="ts flex justify-between">
+								<span>Financiación {opcionCuotas?.cuotas} cuotas</span>
+								<span>{formatPrecio(recargoCuotas)}</span>
+							</div>
+						{/if}
 					</div>
 					<div class="ts flex items-baseline justify-between">
 						<span class="ts type-label-14-strong">Total</span>
