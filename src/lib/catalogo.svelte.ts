@@ -3,7 +3,7 @@
 // pantallas y el carrito leen de este mismo lugar. Es el mismo para todos los visitantes
 // (publicaciones públicas), por eso puede vivir en un módulo.
 import type { Categoria, Producto } from './datos';
-import { conOfertaVigente } from './precio';
+import { conOfertaVigente, type OpcionCuotas } from './precio';
 import { reloj } from './reloj.svelte';
 
 class Catalogo {
@@ -56,14 +56,21 @@ class Catalogo {
 	/** Desde qué monto de productos el envío es gratis. 0 = no hay envío gratis. */
 	envioGratisDesde = $state(0);
 
+	/** En cuántas cuotas se puede pagar con Mercado Pago (vacío = sólo en un pago). */
+	cuotas = $state<OpcionCuotas[]>([]);
+	/** La opción de más cuotas: la que se anuncia en la ficha y la tarjeta. */
+	maxCuotas = $derived(this.cuotas.at(-1) ?? null);
+
 	poner(d: {
 		productos: Producto[];
 		categorias: Categoria[];
 		demo: boolean;
 		pagoMpPct?: number;
 		envios?: { disponible: boolean; gratisDesde: number };
+		cuotas?: OpcionCuotas[];
 		ahora?: number;
 	}) {
+		this.cuotas = d.cuotas ?? [];
 		reloj.sincronizar(d.ahora);
 		this.hayEnvios = !!d.envios?.disponible;
 		this.envioGratisDesde = this.hayEnvios ? (d.envios?.gratisDesde ?? 0) : 0;

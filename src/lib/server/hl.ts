@@ -8,6 +8,8 @@ import { env } from '$env/dynamic/private';
 
 export const hlConfigurado = () => !!env.HL_URL && !!env.TIENDA_CLAVE;
 
+import type { OpcionCuotas } from '$lib/precio';
+
 export async function hl<T = any>(
 	ruta: string,
 	init?: { method?: 'GET' | 'POST'; body?: unknown }
@@ -33,7 +35,9 @@ export async function hl<T = any>(
 
 export type Envios = { disponible: boolean; gratisDesde: number };
 const SIN_ENVIOS: Envios = { disponible: false, gratisDesde: 0 };
-let enviosGuardados: { hasta: number; valor: Envios } | null = null;
+/** Lo que HL dice de los envíos y de las cuotas con Mercado Pago (una sola consulta). */
+export type DeHl = { envios: Envios; cuotas: OpcionCuotas[] };
+let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 
 /**
  * Si HL hace envíos hoy (hay una cuenta de Andreani conectada) y desde qué monto de productos
@@ -41,16 +45,34 @@ let enviosGuardados: { hasta: number; valor: Envios } | null = null;
  * o si no contesta, no se ofrecen envíos: sólo retiro.
  */
 export async function enviosDeHl(): Promise<Envios> {
-	if (enviosGuardados && enviosGuardados.hasta > Date.now()) return enviosGuardados.valor;
-	const r = await hl<{ envios?: Partial<Envios> }>('/api/tienda/pedidos');
+	return (await datosDeHl()).envios;
+}
+
+/**
+ * Lo mismo, más en cuántas cuotas se puede pagar con Mercado Pago (las prende HL en Cargos;
+ * sin cuotas, la lista viene vacía y se paga en un pago).
+ */
+/** Se olvida lo guardado: la próxima visita le vuelve a preguntar a HL. */
+export function olvidarDatosDeHl() {
+	guardadoDeHl = null;
+}
+
+export async function datosDeHl(): Promise<DeHl> {
+	if (guardadoDeHl && guardadoDeHl.hasta > Date.now()) return guardadoDeHl.valor;
+	const r = await hl<{ envios?: Partial<Envios>; cuotas?: unknown }>('/api/tienda/pedidos');
 	const e = r.status === 200 ? r.cuerpo?.envios : null;
-	const valor: Envios = e
+	const envios: Envios = e
 		? {
 				disponible: !!e.disponible,
 				gratisDesde: Number(e.gratisDesde) > 0 ? Number(e.gratisDesde) : 0
 			}
 		: SIN_ENVIOS;
+	const cuotas = (Array.isArray(r.cuerpo?.cuotas) ? (r.cuerpo.cuotas as any[]) : [])
+		.map((c) => ({ cuotas: Number(c?.cuotas), costo_pct: Number(c?.costo_pct) }))
+		.filter((c) => c.cuotas > 1 && c.costo_pct > 0)
+		.sort((a, b) => a.cuotas - b.cuotas);
+	const valor = { envios, cuotas };
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
-	if (r.status === 200) enviosGuardados = { hasta: Date.now() + 60_000, valor };
+	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };
 	return valor;
 }

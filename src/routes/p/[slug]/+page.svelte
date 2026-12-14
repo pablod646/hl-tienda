@@ -24,7 +24,7 @@
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
-	import { CUOTAS } from '$lib/datos';
+
 	import {
 		ahorroDeNivel,
 		conTransferencia,
@@ -33,7 +33,8 @@
 		precioEnNivel,
 		nivelesQueBajan,
 		precioUnitario,
-		proximoNivel
+		proximoNivel,
+		totalEnCuotas
 	} from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
 	import { jsonLd, origenDe, rutaCategoria } from '$lib/sitio';
@@ -50,6 +51,15 @@
 
 	let oferta = $derived(p ? pctOferta(p) : null);
 	let unitario = $derived(p ? precioUnitario(p, cantidad) : 0);
+	// La opción de más cuotas, con su total (el recargo lo calcula HL con lo que cobra Mercado Pago).
+	let enCuotas = $derived(
+		catalogo.maxCuotas
+			? {
+					cuotas: catalogo.maxCuotas.cuotas,
+					total: totalEnCuotas(unitario, catalogo.pagoMpPct, catalogo.maxCuotas.costo_pct)
+				}
+			: null
+	);
 	let total = $derived(unitario * cantidad);
 	let niveles = $derived(p ? nivelesQueBajan(p) : []);
 	let proximo = $derived(p ? proximoNivel(p, cantidad) : null);
@@ -253,8 +263,15 @@
 						<OfertaReloj hasta={p.oferta.hasta} variante="ficha" />
 					{/if}
 					<p class="ts type-copy-14 color-subtle">
-						Hasta {CUOTAS} cuotas de {formatPrecio(unitario / CUOTAS)} con Mercado Pago · precio final
-						con IVA
+						{#if enCuotas}
+							Hasta {enCuotas.cuotas} cuotas fijas de {formatPrecio(
+								enCuotas.total / enCuotas.cuotas
+							)}
+							con Mercado Pago (total {formatPrecio(enCuotas.total)}). El costo financiero lo cobra
+							Mercado Pago. Precio final con IVA.
+						{:else}
+							Precio final con IVA.
+						{/if}
 					</p>
 				</div>
 

@@ -12,6 +12,9 @@ export type Pedido = {
 	productos: number;
 	descuento: number;
 	envio: number;
+	/** En cuántas cuotas eligió pagar con Mercado Pago (null = un pago) y su recargo (en el total). */
+	cuotas?: number | null;
+	recargo?: number;
 	total: number;
 	vence_en: string | null;
 	pagado_en: string | null;
