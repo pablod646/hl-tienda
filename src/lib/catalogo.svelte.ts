@@ -45,6 +45,37 @@ class Catalogo {
 
 	/** Hay al menos una oferta vigente para mostrar. */
 	hayOfertas = $derived(this.visibles.some((p) => !!p.oferta && !p.outlet));
+	/** Hay algo en outlet (unidades con detalle o liquidación): sin eso no se ofrece el enlace. */
+	hayOutlet = $derived(this.visibles.some((p) => !!p.outlet || !!p.liquidacion));
+
+	/** Cuántos productos que se listan hay en cada categoría (por slug de la categoría madre). */
+	cuantosPorCategoria = $derived.by(() => {
+		const m = new Map<string, number>();
+		for (const p of this.visibles) m.set(p.categoria, (m.get(p.categoria) ?? 0) + 1);
+		return m;
+	});
+	/**
+	 * Las categorías que se muestran: sólo las que tienen algo para comprar (una vacía llevaría a
+	 * una búsqueda sin resultados), de la que más productos tiene a la que menos; a igual
+	 * cantidad, en el orden de HL.
+	 */
+	categoriasVisibles = $derived(
+		this.categorias
+			.map((c, i) => ({ c, i, n: this.cuantosPorCategoria.get(c.slug) ?? 0 }))
+			.filter((x) => x.n > 0)
+			.sort((a, b) => b.n - a.n || a.i - b.i)
+			.map((x) => x.c)
+	);
+	/** La foto de cada categoría: la principal de su producto publicado más nuevo. */
+	fotoDeCategoria = $derived.by(() => {
+		const m = new Map<string, string>();
+		// `visibles` viene del más nuevo al más viejo (el servidor ordena por fecha de publicación).
+		for (const p of this.visibles) {
+			const foto = p.imagenes?.[0];
+			if (foto && !p.outlet && !m.has(p.categoria)) m.set(p.categoria, foto);
+		}
+		return m;
+	});
 
 	marcas = $derived([...new Set(this.visibles.map((p) => p.marca).filter(Boolean))].sort());
 
@@ -92,6 +123,9 @@ class Catalogo {
 }
 
 export const catalogo = new Catalogo();
+
+/** «1 producto», «12 productos». */
+export const productosTexto = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`;
 
 /** Las fotos de un producto: las reales, o los dibujos del prototipo si no tiene. */
 export const imagenes = (p: Producto) =>

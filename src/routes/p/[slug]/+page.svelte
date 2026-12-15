@@ -24,6 +24,7 @@
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
+	import { vistos } from '$lib/vistos.svelte';
 
 	import {
 		ahorroDeNivel,
@@ -47,6 +48,10 @@
 	$effect(() => {
 		void p?.slug;
 		cantidad = 1;
+	});
+	// Para «Vistos recientemente» del inicio (queda en este navegador).
+	$effect(() => {
+		if (p && p.stock > 0) vistos.anotar(p.slug);
 	});
 
 	let oferta = $derived(p ? pctOferta(p) : null);

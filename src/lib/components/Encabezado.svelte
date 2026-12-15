@@ -35,7 +35,7 @@
 	);
 	let categoriasSugeridas = $derived(
 		consulta.trim().length >= 2
-			? catalogo.categorias.filter((c) =>
+			? catalogo.categoriasVisibles.filter((c) =>
 					c.nombre.toLowerCase().includes(consulta.trim().toLowerCase())
 				)
 			: []
@@ -145,7 +145,7 @@
 	</div>
 
 	<nav class="hl-categorias" aria-label="Categorías">
-		{#each catalogo.categorias as c (c.slug)}
+		{#each catalogo.categoriasVisibles as c (c.slug)}
 			<a
 				href={`/buscar?cat=${c.slug}`}
 				class="hl-categoria"
@@ -164,13 +164,15 @@
 		{#if catalogo.hayOfertas}
 			<a href="/buscar?ofertas=1" class="hl-categoria hl-destacada">Ofertas</a>
 		{/if}
-		<a href="/buscar?outlet=1" class="hl-categoria hl-destacada">Outlet</a>
+		{#if catalogo.hayOutlet}
+			<a href="/buscar?outlet=1" class="hl-categoria hl-destacada">Outlet</a>
+		{/if}
 	</nav>
 </header>
 
 <Drawer bind:open={menuAbierto} side="left" size="sm" title="Categorías">
 	<nav class="hl-menu-lista" aria-label="Categorías">
-		{#each catalogo.categorias as c (c.slug)}
+		{#each catalogo.categoriasVisibles as c (c.slug)}
 			<a
 				href={`/buscar?cat=${c.slug}`}
 				class="hl-menu-item"
@@ -193,15 +195,17 @@
 				<Icon name="chevron-right" size={16} />
 			</a>
 		{/if}
-		<a
-			href="/buscar?outlet=1"
-			class="hl-menu-item hl-destacada"
-			onclick={() => (menuAbierto = false)}
-		>
-			<Icon name="tag" size={20} />
-			<span class="ts type-copy-16 flex-1">Outlet</span>
-			<Icon name="chevron-right" size={16} />
-		</a>
+		{#if catalogo.hayOutlet}
+			<a
+				href="/buscar?outlet=1"
+				class="hl-menu-item hl-destacada"
+				onclick={() => (menuAbierto = false)}
+			>
+				<Icon name="tag" size={20} />
+				<span class="ts type-copy-16 flex-1">Outlet</span>
+				<Icon name="chevron-right" size={16} />
+			</a>
+		{/if}
 		<a href="/categorias" class="hl-menu-item" onclick={() => (menuAbierto = false)}>
 			<Icon name="list-tree" size={20} />
 			<span class="ts type-copy-16 flex-1">Todas las categorías</span>

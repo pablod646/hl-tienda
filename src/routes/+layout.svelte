@@ -12,6 +12,10 @@
 
 	let { data, children } = $props();
 
+	// Cuándo se leyó el catálogo por última vez (ver `releerSiViejo`). Va antes del efecto que lo
+	// escribe: declarado después, el efecto corre primero y falla (la página quedaba en blanco).
+	let leido = Date.now();
+
 	// El catálogo lo trae el servidor: se pone antes de dibujar nada, y de nuevo si cambia.
 	// svelte-ignore state_referenced_locally
 	catalogo.poner(data);
@@ -25,7 +29,6 @@
 	// pausada hasta recargar. Se relee al navegar y al volver a la pestaña, si tiene más de un
 	// minuto (lo mismo que lo guarda el servidor: antes sería el mismo).
 	const VIEJO_MS = 60_000;
-	let leido = Date.now();
 	function releerSiViejo() {
 		if (Date.now() - leido > VIEJO_MS) {
 			leido = Date.now();
@@ -88,7 +91,9 @@
 				{#if catalogo.hayOfertas}
 					<a class="ts type-copy-14 color-subtle" href="/buscar?ofertas=1">Ofertas</a>
 				{/if}
-				<a class="ts type-copy-14 color-subtle" href="/buscar?outlet=1">Outlet</a>
+				{#if catalogo.hayOutlet}
+					<a class="ts type-copy-14 color-subtle" href="/buscar?outlet=1">Outlet</a>
+				{/if}
 			</div>
 			<div class="ts flex flex-col gap-half">
 				<p class="ts type-label-14-strong">Ayuda</p>
@@ -99,7 +104,9 @@
 			<div class="ts flex flex-col gap-half">
 				<p class="ts type-label-14-strong">Pagás como quieras</p>
 				<span class="ts flex items-center gap-half type-copy-14 color-subtle">
-					<Icon name="credit-card" size={16} /> Mercado Pago, hasta 6 cuotas
+					<Icon name="credit-card" size={16} /> Mercado Pago{catalogo.maxCuotas
+						? `, hasta ${catalogo.maxCuotas.cuotas} cuotas fijas`
+						: ''}
 				</span>
 				<span class="ts flex items-center gap-half type-copy-14 color-subtle">
 					<Icon name="landmark" size={16} /> Transferencia bancaria

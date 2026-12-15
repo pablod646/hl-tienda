@@ -23,6 +23,10 @@ const config: TaishoConfig = {
 		{ source: '@fontsource/geist-mono', subsets: ['latin'], weights: [400, 500] }
 	],
 	content: ['src/**/*.{svelte,ts,js,css,html}'],
+	extend: {
+		// La portada del inicio: el texto un poco más ancho que los beneficios.
+		gridCols: { portada: 'minmax(0, 1.25fr) minmax(0, 1fr)' }
+	},
 	safelist: []
 };
 

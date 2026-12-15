@@ -173,7 +173,7 @@
 	<div class="ts flex flex-col gap-section">
 		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Categoría</legend>
-			{#each catalogo.categorias as c (c.slug)}
+			{#each catalogo.categoriasVisibles as c (c.slug)}
 				{@const n = cuenta((p) => p.categoria === c.slug)}
 				<button
 					type="button"

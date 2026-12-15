@@ -22,6 +22,7 @@
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	import type { Producto } from '$lib/datos';
+	import { movimientoReducido } from '$lib/movimiento.svelte';
 	import { conTransferencia, formatPrecio, nivelesQueBajan, pctOferta } from '$lib/precio';
 	import { marcaYModelo } from '$lib/sku';
 
@@ -55,7 +56,7 @@
 </script>
 
 <Card
-	glow
+	glow={!movimientoReducido.current}
 	padding="xs"
 	class="h-full hl-tarjeta"
 	onpointerenter={() => (activa = true)}

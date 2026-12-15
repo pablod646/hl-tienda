@@ -1,13 +1,13 @@
 <script lang="ts">
 	// Todas las categorías en una página, con sus subcategorías: el mapa completo del catálogo.
 	import { Breadcrumbs, Card, CardGrid, EmptyState, Icon } from '@taishods/ui';
-	import { catalogo } from '$lib/catalogo.svelte';
+	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
+	import { movimientoReducido } from '$lib/movimiento.svelte';
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
 
 	const deCategoria = (slug: string) => catalogo.visibles.filter((p) => p.categoria === slug);
 	const deSub = (cat: string, sub: string) => deCategoria(cat).filter((p) => p.sub === sub).length;
-	const plural = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`;
 </script>
 
 <svelte:head><title>Todas las categorías — Herramientas Litoral</title></svelte:head>
@@ -22,12 +22,12 @@
 	<div>
 		<h1 class="ts type-heading-32">Todas las categorías</h1>
 		<p class="ts type-copy-14 color-subtle">
-			{plural(catalogo.visibles.length)} en {catalogo.categorias.length}
-			{catalogo.categorias.length === 1 ? 'categoría' : 'categorías'}.
+			{productosTexto(catalogo.visibles.length)} en {catalogo.categoriasVisibles.length}
+			{catalogo.categoriasVisibles.length === 1 ? 'categoría' : 'categorías'}.
 		</p>
 	</div>
 
-	{#if catalogo.categorias.length === 0}
+	{#if catalogo.categoriasVisibles.length === 0}
 		<EmptyState
 			icon="package"
 			title="Todavía no hay categorías"
@@ -35,22 +35,23 @@
 		/>
 	{:else}
 		<CardGrid columns={{ base: 1, md: 2, lg: 4 }}>
-			{#each catalogo.categorias as c (c.slug)}
-				<Card glow padding="md" class="h-full">
+			{#each catalogo.categoriasVisibles as c (c.slug)}
+				{@const subs = c.subs.filter((s) => deSub(c.slug, s.slug) > 0)}
+				<Card glow={!movimientoReducido.current} padding="md" class="h-full">
 					<div class="ts flex flex-col gap-base">
 						<a href={`/buscar?cat=${c.slug}`} class="hl-cabecera">
 							<Icon name={c.icono} size={26} />
 							<span class="ts flex flex-col flex-1 min-w-0">
 								<span class="ts type-heading-16">{c.nombre}</span>
 								<span class="ts type-copy-14 color-subtle">
-									{plural(deCategoria(c.slug).length)}
+									{productosTexto(deCategoria(c.slug).length)}
 								</span>
 							</span>
 							<Icon name="arrow-right" size={18} />
 						</a>
-						{#if c.subs.length > 0}
+						{#if subs.length > 0}
 							<ul class="hl-subs">
-								{#each c.subs as sub (sub.slug)}
+								{#each subs as sub (sub.slug)}
 									<li>
 										<a href={`/buscar?cat=${c.slug}&sub=${sub.slug}`}>
 											<span>{sub.nombre}</span>
