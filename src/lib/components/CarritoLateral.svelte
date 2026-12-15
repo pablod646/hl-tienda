@@ -1,6 +1,6 @@
 <script lang="ts">
 	// El carrito se abre como panel lateral al agregar: se ve qué entró sin salir de la página.
-	import { Button, Drawer, EmptyState, NumberInput, Progress } from '@taishods/ui';
+	import { Button, Drawer, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { formatPrecio } from '$lib/precio';
@@ -34,21 +34,34 @@
 						<img src={imagenes(l.producto)[0]} alt="" width="64" height="64" />
 					</a>
 					<div class="ts flex flex-col gap-quarter min-w-0">
-						<p class="ts type-copy-14 hl-dos">{l.producto.titulo}</p>
+						<div class="ts flex items-start gap-quarter">
+							<p class="ts type-copy-14 hl-dos flex-1 min-w-0">{l.producto.titulo}</p>
+							<Button
+								variant="ghost"
+								size="sm"
+								shape="square"
+								aria-label={`Quitar ${l.producto.titulo} del carrito`}
+								onclick={() => carrito.quitar(l.producto.slug)}
+							>
+								<Icon name="trash-2" size={16} />
+							</Button>
+						</div>
 						{#if l.unitario < l.producto.precio}
 							<p class="ts type-label-12 color-success-900">
 								Precio por cantidad: {formatPrecio(l.unitario)} c/u
 							</p>
 						{/if}
 						<div class="ts flex items-center justify-between gap-half">
-							<NumberInput
-								size="sm"
-								ariaLabel={`Cantidad de ${l.producto.titulo}`}
-								value={l.cantidad}
-								min={0}
-								max={l.producto.stock}
-								onchange={(v) => carrito.poner(l.producto.slug, v)}
-							/>
+							<div class="ts flex items-center gap-quarter min-w-0">
+								<NumberInput
+									size="sm"
+									ariaLabel={`Cantidad de ${l.producto.titulo}`}
+									value={l.cantidad}
+									min={1}
+									max={l.producto.stock}
+									onchange={(v) => carrito.poner(l.producto.slug, v || 1)}
+								/>
+							</div>
 							<span class="ts type-label-14-strong">{formatPrecio(l.subtotal)}</span>
 						</div>
 					</div>

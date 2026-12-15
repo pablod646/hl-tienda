@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Badge, Button, Drawer, Icon, Input } from '@taishods/ui';
-	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { catalogo, imagenes, productosTexto } from '$lib/catalogo.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
 	import { buscar, marcaYModelo } from '$lib/sku';
@@ -132,7 +132,7 @@
 			</Button>
 			<Button
 				variant="secondary"
-				aria-label={`Carrito, ${carrito.unidades} productos`}
+				aria-label={`Carrito, ${productosTexto(carrito.unidades)}`}
 				onclick={() => (carrito.abierto = true)}
 			>
 				{#snippet prefix()}<Icon name="shopping-cart" size={18} />{/snippet}

@@ -63,9 +63,20 @@
 							<img src={imagenes(l.producto)[0]} alt="" width="96" height="96" />
 						</a>
 						<div class="ts flex flex-col gap-quarter min-w-0">
-							<a href={`/p/${l.producto.slug}`} class="ts type-copy-16 hl-nombre">
-								{l.producto.titulo}
-							</a>
+							<div class="ts flex items-start gap-quarter">
+								<a href={`/p/${l.producto.slug}`} class="ts type-copy-16 hl-nombre flex-1 min-w-0">
+									{l.producto.titulo}
+								</a>
+								<Button
+									variant="ghost"
+									size="sm"
+									shape="square"
+									aria-label={`Quitar ${l.producto.titulo} del carrito`}
+									onclick={() => carrito.quitar(l.producto.slug)}
+								>
+									<Icon name="trash-2" size={16} />
+								</Button>
+							</div>
 							<p class="ts type-label-12 color-subtle">
 								{marcaYModelo(l.producto)}
 							</p>
@@ -101,9 +112,6 @@
 											onchange={(v) => carrito.poner(l.producto.slug, v || 1)}
 										/>
 									</div>
-									<Button variant="ghost" size="sm" onclick={() => carrito.quitar(l.producto.slug)}>
-										Quitar
-									</Button>
 								</div>
 								<span class="ts type-heading-16">{formatPrecio(l.subtotal)}</span>
 							</div>
