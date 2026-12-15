@@ -62,7 +62,7 @@
 			b.push({
 				icono: 'truck',
 				titulo: 'Envíos a todo el país',
-				detalle: 'Por Andreani, a domicilio o sucursal'
+				detalle: 'A domicilio o a una sucursal del correo'
 			});
 		else
 			b.push({ icono: 'store', titulo: 'Retiro en el local', detalle: 'Gratis, con tu documento' });

@@ -21,11 +21,12 @@ export type Pedido = {
 	a_revisar: boolean;
 	/** Retiro: el bulto ya está en el mostrador (HL lo manda desde la migración 20261205000004). */
 	listo?: boolean;
-	/** Envío por Andreani: a dónde va y por dónde anda. null si se retira en el local. */
+	/** El envío: a dónde va, quién lo lleva y por dónde anda. null si se retira en el local. */
 	envio_andreani?: {
 		destino: {
 			tipo: 'domicilio' | 'sucursal';
 			nombre?: string;
+			transportista?: string;
 			calle?: string;
 			numero?: string;
 			piso?: string;
@@ -36,6 +37,10 @@ export type Pedido = {
 		} | null;
 		despachado_en: string | null;
 		numero: string | null;
+		/** Quién lo lleva (HL lo manda desde la migración 20261231000005). */
+		transportista?: string | null;
+		/** Dónde seguirlo en la página del correo, si lo da. */
+		url?: string | null;
 		seguimiento: {
 			estado: string;
 			entregado: boolean;

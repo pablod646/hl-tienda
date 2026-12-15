@@ -435,8 +435,8 @@
 				</AccordionItem>
 				<AccordionItem value="envios" title="Envíos, cambios y garantía">
 					<p class="ts type-copy-16">
-						Despachamos por Andreani a todo el país, o lo retirás en el local sin costo. Tenés 30
-						días para cambiarlo y la garantía corre desde la fecha de la factura.
+						Despachamos a todo el país por correo, o lo retirás en el local sin costo. Tenés 30 días
+						para cambiarlo y la garantía corre desde la fecha de la factura.
 					</p>
 				</AccordionItem>
 			</Accordion>

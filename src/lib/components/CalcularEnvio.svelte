@@ -1,5 +1,5 @@
 <script lang="ts">
-	// «¿Cuánto sale mandarlo?»: se escribe el código postal y HL lo cotiza en Andreani con lo
+	// «¿Cuánto sale mandarlo?»: se escribe el código postal y HL lo cotiza con el transportista con lo
 	// que se le pasa. Es orientativo (a domicilio); el envío se elige y se confirma al comprar.
 	import { Input } from '@taishods/ui';
 	import { Cotizacion, cpOk } from '$lib/envio.svelte';
@@ -49,7 +49,7 @@
 		{#if cot.cargando}
 			Calculando el envío…
 		{:else if cot.costo !== null}
-			Andreani a domicilio:
+			A domicilio{cot.transportista ? ` por ${cot.transportista}` : ''}:
 			<strong>{cot.costo === 0 ? 'Gratis' : formatPrecio(cot.costo)}</strong>
 		{:else if cp.length > 0 && !cpOk(cp)}
 			Escribí los 4 números de tu código postal.

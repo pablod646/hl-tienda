@@ -7,7 +7,7 @@
 	import { formatPrecio, pctOferta, precioEnNivel, proximoNivel } from '$lib/precio';
 	import { marcaYModelo } from '$lib/sku';
 
-	// El envío lo cotiza HL en Andreani: acá es orientativo, se elige y se confirma al comprar.
+	// El envío lo cotiza HL con el transportista: acá es orientativo, se elige y se confirma al comprar.
 	let items = $derived(
 		carrito.lineas.map((l) => ({ slug: l.producto.slug, cantidad: l.cantidad }))
 	);

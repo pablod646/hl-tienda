@@ -1,6 +1,6 @@
 // ─── El envío, del lado del navegador ───
-// El costo lo dice HL (que lo cotiza en Andreani): acá sólo se pregunta y se guarda la respuesta.
-// Nada se calcula en el sitio.
+// El costo lo dice HL (que lo cotiza con el transportista): acá sólo se pregunta y se guarda la
+// respuesta. Nada se calcula en el sitio.
 
 export type Entrega = 'retiro' | 'domicilio' | 'sucursal';
 
@@ -43,6 +43,20 @@ export const PROVINCIAS = [
 
 export const cpOk = (cp: string) => /^[0-9]{4}$/.test(cp.trim());
 
+/** Un punto de retiro cotizado (con Zipnova): cada uno es de un correo y tiene su precio. */
+export type Punto = {
+	id: string;
+	transportista: string;
+	nombre: string;
+	direccion: string;
+	localidad: string;
+	horario: string;
+	distancia_m: number | null;
+	costo: number;
+	gratis: boolean;
+	llega: string | null;
+};
+
 type Item = { slug: string; cantidad: number };
 
 /**
@@ -52,6 +66,10 @@ type Item = { slug: string; cantidad: number };
 export class Cotizacion {
 	costo = $state<number | null>(null);
 	gratis = $state(false);
+	/** Quién lo lleva a domicilio (con Zipnova), si HL lo dice. */
+	transportista = $state<string | null>(null);
+	/** Los puntos de retiro cotizados (con Zipnova); null = no vinieron. */
+	puntos = $state<Punto[] | null>(null);
 	cargando = $state(false);
 	error = $state('');
 	#turno = 0;
@@ -60,8 +78,18 @@ export class Cotizacion {
 		this.#turno += 1;
 		this.costo = null;
 		this.gratis = false;
+		this.transportista = null;
+		this.puntos = null;
 		this.cargando = false;
 		this.error = '';
+	}
+
+	/** Con los puntos cotizados: el costo es el del punto elegido (null = todavía ninguno). */
+	elegir(id: string) {
+		const p = this.puntos?.find((x) => x.id === id) ?? null;
+		this.costo = p ? p.costo : null;
+		this.gratis = !!p?.gratis;
+		this.transportista = p?.transportista ?? null;
 	}
 
 	async pedir(items: Item[], entrega: Exclude<Entrega, 'retiro'>, destino: object) {
@@ -69,6 +97,8 @@ export class Cotizacion {
 		this.cargando = true;
 		this.error = '';
 		this.costo = null;
+		this.puntos = null;
+		this.transportista = null;
 		let r: any = null;
 		try {
 			const res = await fetch('/envio/cotizar', {
@@ -82,9 +112,13 @@ export class Cotizacion {
 		}
 		if (turno !== this.#turno) return;
 		this.cargando = false;
-		if (r?.ok) {
+		if (r?.ok && Array.isArray(r.puntos)) {
+			// Puntos de retiro: el costo depende del que se elija.
+			this.puntos = r.puntos as Punto[];
+		} else if (r?.ok) {
 			this.costo = Number(r.costo);
 			this.gratis = !!r.gratis;
+			this.transportista = r.transportista ?? null;
 		} else {
 			this.error = r?.mensaje ?? 'No pudimos calcular el envío. Probá de nuevo en un momento.';
 		}

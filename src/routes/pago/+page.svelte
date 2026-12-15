@@ -43,11 +43,15 @@
 	let documento = $state('');
 	let intento = $state(false);
 
-	// Cómo lo recibe. El envío es por Andreani y lo cotiza HL; sin envíos (HL no tiene la cuenta
-	// conectada) sólo se retira en el local.
+	// Cómo lo recibe. El envío lo cotiza HL con el transportista; sin envíos (HL no tiene uno
+	// conectado) sólo se retira en el local. Con Zipnova, los puntos de retiro vienen con la
+	// cotización, cada uno de un correo y con su precio (`catalogo.puntosEnvio`).
 	let entrega = $state<Entrega>('retiro');
 	let dom = $state({ calle: '', numero: '', piso: '', localidad: '', provincia: '', cp: '' });
 	let cpSucursal = $state('');
+	let provinciaSucursal = $state('');
+	let localidadSucursal = $state('');
+	let conPuntos = $derived(catalogo.puntosEnvio === 'cotizacion');
 	let sucursales = $state<Sucursal[] | null>(null);
 	let sucursalId = $state('');
 	let buscando = $state(false);
@@ -60,7 +64,7 @@
 	// Las sucursales del código postal que escribió.
 	$effect(() => {
 		const cp = cpSucursal.trim();
-		if (entrega !== 'sucursal') return;
+		if (entrega !== 'sucursal' || conPuntos) return;
 		sucursales = null;
 		sucursalId = '';
 		errorSucursales = '';
@@ -85,9 +89,15 @@
 	let destinoCotizar = $derived(
 		entrega === 'domicilio' && cpOk(dom.cp)
 			? JSON.stringify({ cp: dom.cp.trim() })
-			: entrega === 'sucursal' && sucursalId
-				? JSON.stringify({ cp: cpSucursal.trim(), sucursal_id: sucursalId })
-				: ''
+			: entrega === 'sucursal' && conPuntos && cpOk(cpSucursal)
+				? JSON.stringify({
+						cp: cpSucursal.trim(),
+						localidad: localidadSucursal.trim(),
+						provincia: provinciaSucursal
+					})
+				: entrega === 'sucursal' && sucursalId
+					? JSON.stringify({ cp: cpSucursal.trim(), sucursal_id: sucursalId })
+					: ''
 	);
 	$effect(() => {
 		const lista = JSON.parse(items);
@@ -100,6 +110,14 @@
 		const t = setTimeout(() => cot.pedir(lista, como, destino), 400);
 		return () => clearTimeout(t);
 	});
+	// Con puntos cotizados, el costo es el del punto que elige.
+	$effect(() => {
+		if (!conPuntos || entrega !== 'sucursal') return;
+		const lista = cot.puntos;
+		if (lista && !lista.some((x) => x.id === sucursalId)) sucursalId = '';
+		cot.elegir(sucursalId);
+	});
+	let puntoElegido = $derived(cot.puntos?.find((x) => x.id === sucursalId) ?? null);
 	let costoEnvio = $derived(entrega === 'retiro' ? 0 : (cot.costo ?? 0));
 
 	let erroresDom = $derived({
@@ -203,7 +221,12 @@
 						entrega === 'domicilio'
 							? dom
 							: entrega === 'sucursal'
-								? { cp: cpSucursal.trim(), sucursal_id: sucursalId }
+								? {
+										cp: cpSucursal.trim(),
+										sucursal_id: sucursalId,
+										localidad: localidadSucursal.trim(),
+										provincia: provinciaSucursal
+									}
 								: null,
 					total,
 					cuotas: opcionCuotas ? opcionCuotas.cuotas : 1,
@@ -372,11 +395,11 @@
 									<Radio
 										value="domicilio"
 										label="Envío a domicilio"
-										description="Te lo lleva Andreani a tu casa o a tu trabajo."
+										description="Te lo lleva el correo a tu casa o a tu trabajo."
 									/>
 									<Radio
 										value="sucursal"
-										label="Retiro en una sucursal de Andreani"
+										label="Retiro en una sucursal del correo"
 										description="Lo pasás a buscar por la sucursal que elijas, con tu documento."
 									/>
 								</RadioGroup>
@@ -431,6 +454,55 @@
 										bind:value={dom.provincia}
 										error={ver(erroresDom.provincia)}
 									/>
+								{:else if entrega === 'sucursal' && conPuntos}
+									<div class="hl-dos">
+										<Input
+											label="Tu código postal"
+											placeholder="Ej.: 3000"
+											inputmode="numeric"
+											autocomplete="postal-code"
+											maxlength={4}
+											required
+											bind:value={cpSucursal}
+										/>
+										<Input
+											label="Localidad"
+											autocomplete="address-level2"
+											bind:value={localidadSucursal}
+											hint="Para mostrarte las más cercanas."
+										/>
+									</div>
+									<Select
+										label="Provincia"
+										placeholder="Elegí la provincia"
+										searchable
+										options={PROVINCIAS.map((p) => ({ value: p, label: p }))}
+										bind:value={provinciaSucursal}
+									/>
+									{#if cot.puntos && cot.puntos.length > 0}
+										<Select
+											label="Sucursal"
+											placeholder="Elegí dónde lo retirás"
+											required
+											searchable
+											options={cot.puntos.map((x) => ({
+												value: x.id,
+												label: `${x.nombre} · ${x.gratis ? 'Gratis' : formatPrecio(x.costo)}`,
+												description: [x.transportista, x.direccion, x.localidad]
+													.filter(Boolean)
+													.join(' · ')
+											}))}
+											bind:value={sucursalId}
+											error={ver(sucursalId ? '' : 'Elegí la sucursal donde retirás.')}
+										/>
+										{#if puntoElegido}
+											<p class="ts type-copy-14 color-subtle">
+												{[puntoElegido.direccion, puntoElegido.localidad, puntoElegido.horario]
+													.filter(Boolean)
+													.join(' · ')}
+											</p>
+										{/if}
+									{/if}
 								{:else if entrega === 'sucursal'}
 									<Input
 										label="Tu código postal"
@@ -440,7 +512,7 @@
 										required
 										bind:value={cpSucursal}
 										error={errorSucursales}
-										hint="Te mostramos las sucursales de Andreani de esa zona."
+										hint="Te mostramos las sucursales de esa zona."
 									/>
 									{#if buscando}
 										<p class="ts type-copy-14 color-subtle" aria-live="polite">
@@ -448,8 +520,8 @@
 										</p>
 									{:else if sucursales && sucursales.length === 0}
 										<Note variant="warning">
-											No encontramos sucursales de Andreani para ese código postal. Probá con uno
-											cercano o elegí el envío a domicilio.
+											No encontramos sucursales para ese código postal. Probá con uno cercano o
+											elegí el envío a domicilio.
 										</Note>
 									{:else if sucursales}
 										<Select
@@ -489,7 +561,10 @@
 										{:else if cot.costo !== null}
 											<p class="ts flex items-center gap-quarter type-label-14-strong">
 												<Icon name="truck" size={16} />
-												Envío por Andreani: {cot.costo === 0 ? 'Gratis' : formatPrecio(cot.costo)}
+												Envío{cot.transportista ? ` por ${cot.transportista}` : ''}: {cot.costo ===
+												0
+													? 'Gratis'
+													: formatPrecio(cot.costo)}
 											</p>
 										{/if}
 									</div>
@@ -634,7 +709,7 @@
 								<span>Retiro en el local</span>
 								<span>Gratis</span>
 							{:else}
-								<span>Envío por Andreani</span>
+								<span>Envío{cot.transportista ? ` por ${cot.transportista}` : ''}</span>
 								<span>
 									{cot.costo === null
 										? 'A calcular'

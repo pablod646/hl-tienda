@@ -1,5 +1,5 @@
-// Cuánto cuesta mandar el carrito a un destino: se le pregunta a HL, que lo cotiza en Andreani
-// con el bulto de las publicaciones. Al confirmar la compra HL lo cotiza de nuevo.
+// Cuánto cuesta mandar el carrito a un destino: se le pregunta a HL, que lo cotiza con el
+// transportista (con Zipnova, a una sucursal devuelve los puntos, cada uno con su precio). Al confirmar la compra HL lo cotiza de nuevo.
 import { json } from '@sveltejs/kit';
 import { hl } from '$lib/server/hl';
 import type { RequestHandler } from './$types';

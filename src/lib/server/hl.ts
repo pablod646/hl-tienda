@@ -33,14 +33,22 @@ export async function hl<T = any>(
 	}
 }
 
-export type Envios = { disponible: boolean; gratisDesde: number };
-const SIN_ENVIOS: Envios = { disponible: false, gratisDesde: 0 };
+/**
+ * Si HL hace envíos hoy y cómo se eligen las sucursales: `cotizacion` = vienen con la cotización,
+ * cada una con su precio (Zipnova); `sucursales` = se buscan por código postal (Andreani).
+ */
+export type Envios = {
+	disponible: boolean;
+	gratisDesde: number;
+	puntos: 'cotizacion' | 'sucursales';
+};
+const SIN_ENVIOS: Envios = { disponible: false, gratisDesde: 0, puntos: 'sucursales' };
 /** Lo que HL dice de los envíos y de las cuotas con Mercado Pago (una sola consulta). */
 export type DeHl = { envios: Envios; cuotas: OpcionCuotas[] };
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 
 /**
- * Si HL hace envíos hoy (hay una cuenta de Andreani conectada) y desde qué monto de productos
+ * Si HL hace envíos hoy (tiene conectado un transportista) y desde qué monto de productos
  * el envío es gratis (0 = no hay envío gratis). Se guarda un minuto, como el catálogo. Sin HL,
  * o si no contesta, no se ofrecen envíos: sólo retiro.
  */
@@ -64,7 +72,8 @@ export async function datosDeHl(): Promise<DeHl> {
 	const envios: Envios = e
 		? {
 				disponible: !!e.disponible,
-				gratisDesde: Number(e.gratisDesde) > 0 ? Number(e.gratisDesde) : 0
+				gratisDesde: Number(e.gratisDesde) > 0 ? Number(e.gratisDesde) : 0,
+				puntos: e.puntos === 'cotizacion' ? 'cotizacion' : 'sucursales'
 			}
 		: SIN_ENVIOS;
 	const cuotas = (Array.isArray(r.cuerpo?.cuotas) ? (r.cuerpo.cuotas as any[]) : [])

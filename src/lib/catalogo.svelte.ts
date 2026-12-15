@@ -82,8 +82,10 @@ class Catalogo {
 	/** % que se ahorra pagando al contado o por transferencia (el cargo de Mercado Pago). */
 	pagoMpPct = $state(0);
 
-	/** Si hoy se hacen envíos (lo dice HL: hay cuenta de Andreani conectada). */
+	/** Si hoy se hacen envíos (lo dice HL: tiene conectado un transportista). */
 	hayEnvios = $state(false);
+	/** Cómo se eligen las sucursales (ver `Envios` en `$lib/server/hl`). */
+	puntosEnvio = $state<'cotizacion' | 'sucursales'>('sucursales');
 	/** Desde qué monto de productos el envío es gratis. 0 = no hay envío gratis. */
 	envioGratisDesde = $state(0);
 
@@ -97,7 +99,7 @@ class Catalogo {
 		categorias: Categoria[];
 		demo: boolean;
 		pagoMpPct?: number;
-		envios?: { disponible: boolean; gratisDesde: number };
+		envios?: { disponible: boolean; gratisDesde: number; puntos?: 'cotizacion' | 'sucursales' };
 		cuotas?: OpcionCuotas[];
 		ahora?: number;
 	}) {
@@ -105,6 +107,7 @@ class Catalogo {
 		reloj.sincronizar(d.ahora);
 		this.hayEnvios = !!d.envios?.disponible;
 		this.envioGratisDesde = this.hayEnvios ? (d.envios?.gratisDesde ?? 0) : 0;
+		this.puntosEnvio = d.envios?.puntos === 'cotizacion' ? 'cotizacion' : 'sucursales';
 		this.pagoMpPct = d.pagoMpPct ?? 0;
 		this.#crudos = d.productos;
 		this.categorias = d.categorias;

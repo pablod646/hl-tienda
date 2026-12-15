@@ -3,7 +3,7 @@
 	// quien compró; es su comprobante. Los datos vienen de HL en cada visita.
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { Badge, Button, Card, Icon, Note, Separator, toast } from '@taishods/ui';
+	import { Badge, Button, Card, Icon, Link, Note, Separator, toast } from '@taishods/ui';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
 
@@ -12,16 +12,17 @@
 	// Pagado no es «pasá a buscarlo»: primero el depósito lo arma. HL avisa con `listo` cuando el
 	// bulto ya está en el mostrador.
 	let listo = $derived(p.estado === 'pagado' && !!p.listo && !p.a_revisar);
-	// Con envío: lo lleva Andreani. Despachado = ya se lo entregamos a ellos.
+	// Con envío: lo lleva un correo (lo dice HL). Despachado = ya se lo entregamos.
 	let conEnvio = $derived(p.entrega !== 'retiro');
 	let envio = $derived(p.envio_andreani ?? null);
 	let despachado = $derived(p.estado === 'pagado' && conEnvio && !!envio?.despachado_en);
 	let destino = $derived(envio?.destino ?? null);
+	let correo = $derived(envio?.transportista || destino?.transportista || 'el correo');
 	let destinoTexto = $derived(
 		!destino
 			? ''
 			: destino.tipo === 'sucursal'
-				? `Sucursal de Andreani ${destino.nombre ?? ''}: ${[destino.direccion, destino.localidad, destino.provincia].filter(Boolean).join(', ')}`
+				? `Sucursal${destino.transportista ? ` de ${destino.transportista}` : ''} ${destino.nombre ?? ''}: ${[destino.direccion, destino.localidad, destino.provincia].filter(Boolean).join(', ')}`
 				: `${destino.calle} ${destino.numero}${destino.piso ? ', ' + destino.piso : ''}, ${destino.localidad}, ${destino.provincia} (${destino.cp})`
 	);
 	let eventos = $derived([...(envio?.seguimiento?.eventos ?? [])].reverse());
@@ -110,12 +111,15 @@
 				{p.email} para coordinar.
 			</Note>
 		{:else if despachado}
-			<Note variant="success" title="Ya se lo entregamos a Andreani">
+			<Note variant="success" title={`Ya se lo entregamos a ${correo}`}>
 				{destino?.tipo === 'sucursal'
 					? 'Cuando llegue a la sucursal lo retirás con tu documento.'
 					: 'Te lo llevan a la dirección que cargaste.'}
 				{#if envio?.numero}
 					Número de envío: <strong>{envio.numero}</strong>.
+				{/if}
+				{#if envio?.url}
+					<Link href={envio.url} external>Seguilo en la página de {correo}</Link>
 				{/if}
 				{#snippet actions()}
 					<Button variant="secondary" size="sm" onclick={actualizar} loading={actualizando}>
@@ -125,7 +129,7 @@
 			</Note>
 		{:else if conEnvio}
 			<Note variant="info" title="Estamos preparando tu pedido">
-				Cuando se lo entreguemos a Andreani vas a ver acá el número de envío y por dónde anda.
+				Cuando se lo entreguemos al correo vas a ver acá el número de envío y por dónde anda.
 				{#snippet actions()}
 					<Button variant="secondary" size="sm" onclick={actualizar} loading={actualizando}>
 						Actualizar
@@ -236,7 +240,7 @@
 				{#if eventos.length}
 					<Separator />
 					<div class="ts flex flex-col gap-half">
-						<h3 class="ts type-label-14-strong">Seguimiento de Andreani</h3>
+						<h3 class="ts type-label-14-strong">Seguimiento</h3>
 						{#each eventos as ev (ev.fecha + ev.estado)}
 							<div class="ts flex justify-between gap-base type-copy-14">
 								<span class="ts min-w-0">
@@ -273,7 +277,7 @@
 					</div>
 				{/if}
 				<div class="ts flex justify-between">
-					<span>{p.entrega === 'retiro' ? 'Retiro en el local' : 'Envío por Andreani'}</span>
+					<span>{p.entrega === 'retiro' ? 'Retiro en el local' : 'Envío'}</span>
 					<span>{p.envio > 0 ? formatPrecio(p.envio) : 'Gratis'}</span>
 				</div>
 				{#if p.cuotas && (p.recargo ?? 0) > 0}

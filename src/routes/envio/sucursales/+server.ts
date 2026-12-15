@@ -1,4 +1,4 @@
-// Las sucursales de Andreani de un código postal, para elegir dónde se retira. Las da HL.
+// Las sucursales de un código postal (Andreani; con Zipnova vienen con la cotización), para elegir dónde se retira. Las da HL.
 import { json } from '@sveltejs/kit';
 import { hl } from '$lib/server/hl';
 import type { RequestHandler } from './$types';
