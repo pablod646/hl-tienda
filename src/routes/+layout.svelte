@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { afterNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Icon, Toaster } from '@taishods/ui';
 	import Encabezado from '$lib/components/Encabezado.svelte';
@@ -14,7 +15,29 @@
 	// El catálogo lo trae el servidor: se pone antes de dibujar nada, y de nuevo si cambia.
 	// svelte-ignore state_referenced_locally
 	catalogo.poner(data);
-	$effect.pre(() => catalogo.poner(data));
+	$effect.pre(() => {
+		catalogo.poner(data);
+		leido = Date.now();
+	});
+
+	// El catálogo (stock, precios, publicaciones) se carga al abrir el sitio y SvelteKit no lo vuelve
+	// a pedir al pasar de una página a otra: una publicación que volvió a tener stock seguía
+	// pausada hasta recargar. Se relee al navegar y al volver a la pestaña, si tiene más de un
+	// minuto (lo mismo que lo guarda el servidor: antes sería el mismo).
+	const VIEJO_MS = 60_000;
+	let leido = Date.now();
+	function releerSiViejo() {
+		if (Date.now() - leido > VIEJO_MS) {
+			leido = Date.now();
+			invalidate('tienda:catalogo');
+		}
+	}
+	afterNavigate(releerSiViejo);
+	$effect(() => {
+		const alVolver = () => document.visibilityState === 'visible' && releerSiViejo();
+		document.addEventListener('visibilitychange', alVolver);
+		return () => document.removeEventListener('visibilitychange', alVolver);
+	});
 
 	$effect(() => carrito.cargar());
 	// El reloj de las ofertas: cuentas regresivas y vuelta al precio normal cuando terminan.
