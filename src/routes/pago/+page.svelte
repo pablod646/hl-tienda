@@ -23,6 +23,7 @@
 		Cotizacion,
 		cpOk,
 		PROVINCIAS,
+		textoLlega,
 		type Entrega,
 		type Sucursal
 	} from '$lib/envio.svelte';
@@ -219,7 +220,7 @@
 					entrega,
 					destino:
 						entrega === 'domicilio'
-							? dom
+							? { ...dom, opcion: cot.opcionId }
 							: entrega === 'sucursal'
 								? {
 										cp: cpSucursal.trim(),
@@ -558,6 +559,19 @@
 											<Note variant="warning" title="No podemos calcular este envío">
 												{cot.error}
 											</Note>
+										{:else if entrega === 'domicilio' && cot.opciones && cot.opciones.length > 1}
+											<RadioGroup
+												label="¿Con qué correo?"
+												bind:value={() => cot.opcionId, (v) => cot.elegirOpcion(v)}
+											>
+												{#each cot.opciones as o (o.id)}
+													<Radio
+														value={o.id}
+														label={`${o.transportista} · ${o.gratis ? 'Gratis' : formatPrecio(o.costo)}`}
+														description={textoLlega(o.llega) || undefined}
+													/>
+												{/each}
+											</RadioGroup>
 										{:else if cot.costo !== null}
 											<p class="ts flex items-center gap-quarter type-label-14-strong">
 												<Icon name="truck" size={16} />

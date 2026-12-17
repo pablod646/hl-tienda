@@ -1,6 +1,6 @@
 <script lang="ts">
-	// «¿Cuánto sale mandarlo?»: se escribe el código postal y HL lo cotiza con el transportista con lo
-	// que se le pasa. Es orientativo (a domicilio); el envío se elige y se confirma al comprar.
+	// «¿Cuánto sale mandarlo?»: se escribe el código postal y HL lo cotiza con todos los correos.
+	// Muestra el más barato («desde»); el correo se elige y el envío se confirma al comprar.
 	import { Input } from '@taishods/ui';
 	import { Cotizacion, cpOk } from '$lib/envio.svelte';
 	import { formatPrecio } from '$lib/precio';
@@ -49,8 +49,15 @@
 		{#if cot.cargando}
 			Calculando el envío…
 		{:else if cot.costo !== null}
-			A domicilio{cot.transportista ? ` por ${cot.transportista}` : ''}:
-			<strong>{cot.costo === 0 ? 'Gratis' : formatPrecio(cot.costo)}</strong>
+			{#if cot.costo === 0}
+				A domicilio: <strong>Gratis</strong>
+			{:else if (cot.opciones?.length ?? 0) > 1}
+				A domicilio, desde <strong>{formatPrecio(cot.costo)}</strong> ({cot.opciones?.length} correos
+				para elegir)
+			{:else}
+				A domicilio{cot.transportista ? ` por ${cot.transportista}` : ''}:
+				<strong>{formatPrecio(cot.costo)}</strong>
+			{/if}
 		{:else if cp.length > 0 && !cpOk(cp)}
 			Escribí los 4 números de tu código postal.
 		{/if}

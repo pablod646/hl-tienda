@@ -57,6 +57,30 @@ export type Punto = {
 	llega: string | null;
 };
 
+/** Una forma de mandarlo a domicilio: un correo con su precio. HL las da de la más barata a la más cara. */
+export type Opcion = {
+	id: string;
+	transportista: string;
+	costo: number;
+	gratis: boolean;
+	llega: string | null;
+};
+
+/** «Llega el martes 22», si el correo lo dice. */
+export function textoLlega(iso: string | null): string {
+	if (!iso) return '';
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return '';
+	return (
+		'Llega el ' +
+		d.toLocaleDateString('es-AR', {
+			weekday: 'long',
+			day: 'numeric',
+			timeZone: 'America/Argentina/Buenos_Aires'
+		})
+	);
+}
+
 type Item = { slug: string; cantidad: number };
 
 /**
@@ -68,7 +92,11 @@ export class Cotizacion {
 	gratis = $state(false);
 	/** Quién lo lleva a domicilio (con Zipnova), si HL lo dice. */
 	transportista = $state<string | null>(null);
-	/** Los puntos de retiro cotizados (con Zipnova); null = no vinieron. */
+	/** A domicilio, las opciones de todos los correos; null = no vinieron. */
+	opciones = $state<Opcion[] | null>(null);
+	/** La opción a domicilio elegida (de entrada, la más barata). */
+	opcionId = $state('');
+	/** Los puntos de retiro cotizados; null = no vinieron. */
 	puntos = $state<Punto[] | null>(null);
 	cargando = $state(false);
 	error = $state('');
@@ -80,8 +108,18 @@ export class Cotizacion {
 		this.gratis = false;
 		this.transportista = null;
 		this.puntos = null;
+		this.opciones = null;
 		this.cargando = false;
 		this.error = '';
+	}
+
+	/** A domicilio: el costo es el de la opción elegida. */
+	elegirOpcion(id: string) {
+		const o = this.opciones?.find((x) => x.id === id) ?? this.opciones?.[0] ?? null;
+		this.opcionId = o?.id ?? '';
+		this.costo = o ? o.costo : null;
+		this.gratis = !!o?.gratis;
+		this.transportista = o?.transportista ?? null;
 	}
 
 	/** Con los puntos cotizados: el costo es el del punto elegido (null = todavía ninguno). */
@@ -98,6 +136,7 @@ export class Cotizacion {
 		this.error = '';
 		this.costo = null;
 		this.puntos = null;
+		this.opciones = null;
 		this.transportista = null;
 		let r: any = null;
 		try {
@@ -112,7 +151,11 @@ export class Cotizacion {
 		}
 		if (turno !== this.#turno) return;
 		this.cargando = false;
-		if (r?.ok && Array.isArray(r.puntos)) {
+		if (r?.ok && Array.isArray(r.opciones) && r.opciones.length > 0) {
+			// Si la que tenía elegida sigue estando, se queda con ésa; si no, la más barata.
+			this.opciones = r.opciones as Opcion[];
+			this.elegirOpcion(this.opcionId);
+		} else if (r?.ok && Array.isArray(r.puntos)) {
 			// Puntos de retiro: el costo depende del que se elija.
 			this.puntos = r.puntos as Punto[];
 		} else if (r?.ok) {
