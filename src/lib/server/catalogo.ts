@@ -6,8 +6,9 @@
 // Esas vistas no le devuelven nada a nadie que no mande la CLAVE DEL SITIO (encabezado
 // `x-tienda-clave`): la genera un superadmin en GodMode de HL y va en la variable de entorno
 // `TIENDA_CLAVE`. Es un secreto: sólo se usa acá, del lado del servidor, y nunca llega al
-// navegador. Si falta alguna variable, o la base no responde, el sitio muestra los productos de
-// ejemplo y lo dice: no se cae por eso.
+// navegador. Si falta alguna variable (desarrollo sin base), el sitio muestra los productos de
+// ejemplo y lo dice. Si la base no responde, sirve el último catálogo leído y, si no hay
+// ninguno, devuelve `caido`: nunca productos inventados en una tienda configurada.
 import { descripcionHtml, textoPlano } from '$lib/descripcion';
 import { env } from '$env/dynamic/private';
 import {
@@ -23,6 +24,11 @@ export type Catalogo = {
 	productos: Producto[];
 	categorias: Categoria[];
 	demo: boolean;
+	/**
+	 * La base no contestó y no había un catálogo leído antes: no hay nada para mostrar. El sitio
+	 * dice que está con un problema (y contesta 503), en vez de mostrar productos inventados.
+	 */
+	caido: boolean;
 	/** % del cargo por pagar con Mercado Pago: lo que se ahorra quien transfiere. */
 	pagoMpPct: number;
 };
@@ -35,8 +41,11 @@ const DEMO: Catalogo = {
 	productos: PRODUCTOS_DEMO,
 	categorias: CATEGORIAS_DEMO,
 	demo: true,
+	caido: false,
 	pagoMpPct: 0
 };
+
+const CAIDO: Catalogo = { productos: [], categorias: [], demo: false, caido: true, pagoMpPct: 0 };
 
 async function leer<T>(
 	base: string,
@@ -116,7 +125,7 @@ export async function leerCatalogo(): Promise<Catalogo> {
 			};
 		});
 
-		const valor: Catalogo = { productos, categorias, demo: false, pagoMpPct };
+		const valor: Catalogo = { productos, categorias, demo: false, caido: false, pagoMpPct };
 		guardado = { hasta: Date.now() + DURA_MS, valor };
 		return valor;
 
@@ -166,7 +175,8 @@ export async function leerCatalogo(): Promise<Catalogo> {
 		}
 	} catch (err) {
 		console.error('[catalogo] no se pudo leer de la base:', err);
-		// Si ya había uno leído, sirve aunque esté viejo: mejor que mostrar datos inventados.
-		return guardado?.valor ?? DEMO;
+		// Si ya había uno leído, sirve aunque esté viejo. Si no, la tienda está caída: los productos
+		// de ejemplo no (un cliente los tomaría por reales y Google borraría los verdaderos).
+		return guardado?.valor ?? CAIDO;
 	}
 }

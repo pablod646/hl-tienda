@@ -7,7 +7,14 @@
 </script>
 
 <Drawer bind:open={carrito.abierto} side="right" size="md" title="Tu carrito">
-	{#if carrito.lineas.length === 0}
+	{#if catalogo.caido}
+		<!-- Sin catálogo no se puede dibujar, pero lo agregado sigue guardado en el navegador. -->
+		<EmptyState
+			icon="shopping-cart"
+			title="Tu carrito sigue guardado"
+			description="Lo que agregaste aparece apenas vuelva la tienda."
+		/>
+	{:else if carrito.lineas.length === 0}
 		<EmptyState
 			icon="shopping-cart"
 			title="Tu carrito está vacío"

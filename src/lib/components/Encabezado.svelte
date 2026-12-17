@@ -40,7 +40,8 @@
 				)
 			: []
 	);
-	let abierto = $derived(foco && consulta.trim().length >= 2);
+	// Sin catálogo no se sugiere nada: diría «no encontramos» de algo que quizás está.
+	let abierto = $derived(foco && consulta.trim().length >= 2 && !catalogo.caido);
 
 	function enviar(e: SubmitEvent) {
 		e.preventDefault();
@@ -132,7 +133,7 @@
 			</Button>
 			<Button
 				variant="secondary"
-				aria-label={`Carrito, ${productosTexto(carrito.unidades)}`}
+				aria-label={catalogo.caido ? 'Carrito' : `Carrito, ${productosTexto(carrito.unidades)}`}
 				onclick={() => (carrito.abierto = true)}
 			>
 				{#snippet prefix()}<Icon name="shopping-cart" size={18} />{/snippet}

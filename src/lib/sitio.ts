@@ -22,6 +22,9 @@ export const RUTAS_PRIVADAS = ['/carrito', '/pago', '/pedido', '/cuenta', '/envi
 export const esPrivada = (pathname: string) =>
 	RUTAS_PRIVADAS.some((r) => pathname === r || pathname.startsWith(r + '/'));
 
+/** La página de un pedido: no depende del catálogo (la consulta a HL). */
+export const esPedido = (pathname: string) => pathname.startsWith('/pedido/');
+
 /**
  * Si este pedido puede indexarse: hay dominio definitivo, se entró por ese dominio (no por un
  * alias de Vercel) y la ruta no es privada. Los filtros del buscador los decide su página.

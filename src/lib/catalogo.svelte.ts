@@ -36,6 +36,8 @@ class Catalogo {
 	categorias = $state.raw<Categoria[]>([]);
 	/** Se están mostrando los datos inventados (no hay base conectada). */
 	demo = $state(false);
+	/** La base no contestó y no hay catálogo para mostrar (ver `caido` en `$lib/server/catalogo`). */
+	caido = $state(false);
 
 	/**
 	 * Lo que se lista (inicio, búsqueda, categorías, relacionados): sólo lo que tiene stock. Sin
@@ -100,6 +102,7 @@ class Catalogo {
 		productos: Producto[];
 		categorias: Categoria[];
 		demo: boolean;
+		caido?: boolean;
 		pagoMpPct?: number;
 		envios?: {
 			disponible: boolean;
@@ -110,6 +113,10 @@ class Catalogo {
 		cuotas?: OpcionCuotas[];
 		ahora?: number;
 	}) {
+		// Si la base deja de contestar con la página abierta (al releer o al navegar), se sigue
+		// con el catálogo que ya se tenía: no se le borra la tienda a quien está comprando.
+		if (d.caido && this.#crudos.length > 0) return;
+		this.caido = !!d.caido;
 		this.cuotas = d.cuotas ?? [];
 		reloj.sincronizar(d.ahora);
 		this.hayEnvios = !!d.envios?.disponible;

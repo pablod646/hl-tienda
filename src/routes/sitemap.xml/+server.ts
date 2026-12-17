@@ -11,8 +11,10 @@ const xml = (s: string) =>
 // definitivo, o con los productos de ejemplo, no hay mapa.
 export const GET: RequestHandler = async () => {
 	const sitio = sitioUrl();
-	const { productos, categorias, demo } = await leerCatalogo();
+	const { productos, categorias, demo, caido } = await leerCatalogo();
 	if (!sitio || demo) throw error(404, 'No hay mapa del sitio.');
+	// Un mapa sin productos le diría a Google que se borraron todos.
+	if (caido) throw error(503, 'El catálogo no está disponible.');
 
 	// Sólo las categorías que hoy muestran algo: una página vacía no se manda a indexar.
 	const conStock = productos.filter((p) => p.stock > 0);

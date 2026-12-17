@@ -5,10 +5,13 @@
 	import { Icon, Toaster } from '@taishods/ui';
 	import Encabezado from '$lib/components/Encabezado.svelte';
 	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
-	import { carrito } from '$lib/carrito.svelte';
+	import PantallaError from '$lib/components/PantallaError.svelte';
+	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
 	import { reloj } from '$lib/reloj.svelte';
-	import { origenDe } from '$lib/sitio';
+	import { esPedido, origenDe } from '$lib/sitio';
+
+	// @taisho-icons: cloud-off
 
 	let { data, children } = $props();
 
@@ -43,12 +46,35 @@
 	});
 
 	$effect(() => carrito.cargar());
+
+	// Sin catálogo (la base no contestó) cada página muestra el aviso en lugar de su contenido,
+	// salvo la de un pedido, que no lo necesita. «Ver mi pedido» sólo si hay uno en curso.
+	let caido = $derived(catalogo.caido && !esPedido(page.url.pathname));
+	let pedidoEnCurso = $state<string | null>(null);
+	$effect(() => {
+		if (!caido) return;
+		try {
+			pedidoEnCurso = localStorage.getItem(PEDIDO_EN_CURSO);
+		} catch {
+			pedidoEnCurso = null;
+		}
+	});
+	async function reintentarCatalogo() {
+		leido = Date.now();
+		await invalidate('tienda:catalogo');
+		return !catalogo.caido;
+	}
 	// El reloj de las ofertas: cuentas regresivas y vuelta al precio normal cuando terminan.
 	$effect(() => reloj.arrancar());
 </script>
 
 <svelte:head>
-	<title>Herramientas Litoral — Tienda</title>
+	<title
+		>{caido
+			? 'Catálogo no disponible — Herramientas Litoral'
+			: 'Herramientas Litoral — Tienda'}</title
+	>
+	{#if caido}<meta name="robots" content="noindex" />{/if}
 	<meta property="og:site_name" content="Herramientas Litoral" />
 	<meta property="og:locale" content="es_AR" />
 	<!-- La ficha y el buscador ponen la suya: dos descripciones confunden a Google. -->
@@ -72,7 +98,21 @@
 	{/if}
 	<Encabezado />
 	<main class="hl-pagina">
-		{@render children()}
+		{#if caido}
+			{#key page.url.pathname}
+				<PantallaError
+					icono="cloud-off"
+					titulo="No podemos mostrarte los productos"
+					texto="Tenemos un problema temporal. Probá de nuevo en un momento."
+					secundaria={pedidoEnCurso
+						? { texto: 'Ver mi pedido', href: `/pedido/${encodeURIComponent(pedidoEnCurso)}` }
+						: undefined}
+					onreintentar={reintentarCatalogo}
+				/>
+			{/key}
+		{:else}
+			{@render children()}
+		{/if}
 	</main>
 
 	<footer class="hl-pie">

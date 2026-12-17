@@ -11,7 +11,12 @@ export const PEDIDO_EN_CURSO = 'hl-tienda-pedido';
 function leer(): Renglon[] {
 	try {
 		const v = JSON.parse(localStorage.getItem(CLAVE) ?? '[]');
-		return Array.isArray(v) ? v.filter((r) => catalogo.porSlug(r?.slug) && r.cantidad > 0) : [];
+		// No se filtra contra el catálogo: si al abrir el sitio todavía no cargó (la base no
+		// contestó), el carrito quedaba vacío y el próximo guardado borraba lo que había. Lo que
+		// ya no está publicado lo deja afuera `lineas`.
+		return Array.isArray(v)
+			? v.filter((r) => typeof r?.slug === 'string' && Number(r.cantidad) > 0)
+			: [];
 	} catch {
 		return [];
 	}
@@ -90,7 +95,8 @@ class Carrito {
 		const p = catalogo.porSlug(slug);
 		if (!p) return;
 		const n = Math.max(0, Math.min(p.stock, Math.floor(cantidad)));
-		const resto = this.renglones.filter((r) => r.slug !== slug);
+		// De paso se va lo que ya no está publicado (al leer no se filtra: ver `leer`).
+		const resto = this.renglones.filter((r) => r.slug !== slug && catalogo.porSlug(r.slug));
 		this.renglones = n > 0 ? [...resto, { slug, cantidad: n }] : resto;
 		this.#guardar();
 	}
