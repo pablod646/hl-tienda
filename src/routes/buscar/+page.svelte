@@ -8,25 +8,30 @@
 		Button,
 		CardGrid,
 		Checkbox,
+		Collapsible,
 		Drawer,
 		EmptyState,
 		Icon,
 		Select,
+		Slider,
 		Tag
 	} from '@taishods/ui';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
+	import {
+		entraEnRango,
+		escribirRango,
+		leerRango,
+		manijas,
+		paradasDePrecio,
+		rangoDeManijas,
+		textoRango
+	} from '$lib/filtroPrecio';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { origenDe, rutaCategoria } from '$lib/sitio';
 	import { buscar } from '$lib/sku';
 
-	const RANGOS = [
-		{ id: '0-20000', nombre: 'Hasta $ 20.000', min: 0, max: 20000 },
-		{ id: '20000-80000', nombre: '$ 20.000 a $ 80.000', min: 20000, max: 80000 },
-		{ id: '80000-200000', nombre: '$ 80.000 a $ 200.000', min: 80000, max: 200000 },
-		{ id: '200000-', nombre: 'Más de $ 200.000', min: 200000, max: Infinity }
-	];
 	const ORDENES = [
 		{ value: 'relevancia', label: 'Más relevantes' },
 		{ value: 'vendidos', label: 'Más vendidos' },
@@ -39,14 +44,14 @@
 	let cat = $derived(sp.get('cat') ?? '');
 	let sub = $derived(sp.get('sub') ?? '');
 	let marcas = $derived(sp.getAll('marca'));
-	let rango = $derived(sp.get('precio') ?? '');
+	let rango = $derived(leerRango(sp.get('precio') ?? ''));
 	let orden = $derived(sp.get('orden') ?? 'relevancia');
 	const marca = (clave: string) => sp.get(clave) === '1';
 
-	function cambiar(fn: (p: URLSearchParams) => void) {
+	function cambiar(fn: (p: URLSearchParams) => void, replaceState = false) {
 		const nuevo = new URLSearchParams(sp);
 		fn(nuevo);
-		goto(`/buscar?${nuevo}`, { keepFocus: true, noScroll: true });
+		goto(`/buscar?${nuevo}`, { keepFocus: true, noScroll: true, replaceState });
 	}
 	const alternar = (clave: string, valor: string) =>
 		cambiar((p) => {
@@ -63,57 +68,109 @@
 	// El envío gratis lo define HL; con 0 no hay, y el filtro no se ofrece.
 	let gratisDesde = $derived(catalogo.envioGratisDesde);
 	let base = $derived(buscar(catalogo.visibles, q));
+	type Grupo = 'categoria' | 'marca' | 'precio';
+	/** Si pasa los filtros puestos. `sin`: el grupo que no se mira, para contar sus opciones. */
+	const pasa = (p: Producto, sin?: Grupo) =>
+		(sin === 'categoria' || ((!cat || p.categoria === cat) && (!sub || p.sub === sub))) &&
+		(sin === 'marca' || marcas.length === 0 || marcas.includes(p.marca)) &&
+		(sin === 'precio' || entraEnRango(p.precio, rango)) &&
+		(!marca('ofertas') || pctOferta(p) !== null) &&
+		(!marca('outlet') || !!p.outlet || !!p.liquidacion) &&
+		(!marca('mayorista') || (p.niveles?.length ?? 0) > 0) &&
+		(!marca('gratis') || !gratisDesde || p.precio >= gratisDesde);
+
 	let resultados = $derived.by(() => {
-		const r = RANGOS.find((x) => x.id === rango);
-		const lista = base.filter(
-			(p) =>
-				(!cat || p.categoria === cat) &&
-				(!sub || p.sub === sub) &&
-				(marcas.length === 0 || marcas.includes(p.marca)) &&
-				(!r || (p.precio >= r.min && p.precio < r.max)) &&
-				(!marca('ofertas') || pctOferta(p) !== null) &&
-				(!marca('outlet') || !!p.outlet || !!p.liquidacion) &&
-				(!marca('mayorista') || (p.niveles?.length ?? 0) > 0) &&
-				(!marca('gratis') || !gratisDesde || p.precio >= gratisDesde)
-		);
+		const lista = base.filter((p) => pasa(p));
 		if (orden === 'menor') return [...lista].sort((a, b) => a.precio - b.precio);
 		if (orden === 'mayor') return [...lista].sort((a, b) => b.precio - a.precio);
 		if (orden === 'vendidos') return [...lista].sort((a, b) => b.vendidos - a.vendidos);
 		return lista;
 	});
 
-	// Cuántos resultados daría cada opción: una opción que da cero se ve, pero apagada.
-	const cuenta = (fn: (p: Producto) => boolean) => base.filter(fn).length;
+	// Cuántos productos da cada opción con los demás filtros puestos: una que da cero se ve, pero
+	// apagada (salvo la elegida, que se tiene que poder quitar).
+	let paraCategoria = $derived(base.filter((p) => pasa(p, 'categoria')));
+	let paraMarca = $derived(base.filter((p) => pasa(p, 'marca')));
+
+	// ─── Categorías ───
+	// Tocar una categoría la abre y muestra sus subcategorías; lo que filtra es «Ver todo» o la
+	// subcategoría. La elegida llega abierta.
+	let abiertas = $state<Record<string, boolean>>({});
+	let vista = '';
+	$effect.pre(() => {
+		if (cat && cat !== vista) abiertas[cat] = true;
+		vista = cat;
+	});
+	// Cambiar de categoría suelta la subcategoría: es de la anterior y no daría ningún resultado.
+	const elegirCategoria = (c: string | null, s: string | null = null) =>
+		cambiar((p) => {
+			p.delete('cat');
+			p.delete('sub');
+			if (c) p.set('cat', c);
+			if (c && s) p.set('sub', s);
+		});
+
+	// ─── Precio ───
+	let preciosPosibles = $derived(base.filter((p) => pasa(p, 'precio')).map((p) => p.precio));
+	let paradas = $derived(paradasDePrecio(preciosPosibles, rango));
+	/** Dónde están las manijas: sigue a la dirección y, mientras se arrastra, a la mano. */
+	let tramo = $derived<[number, number]>(manijas(rango, paradas));
+	let elegido = $derived(rangoDeManijas(tramo, paradas));
+	const aplicarPrecio = (t: [number, number]) => {
+		const nuevo = escribirRango(rangoDeManijas(t, paradas));
+		tramo = manijas(leerRango(nuevo ?? ''), paradas);
+		if (nuevo === escribirRango(rango)) return;
+		// Ajustar el precio varias veces es un solo paso para el botón Atrás.
+		cambiar((p) => (nuevo ? p.set('precio', nuevo) : p.delete('precio')), sp.has('precio'));
+	};
 
 	// Lo aplicado, como etiquetas que se quitan con un toque.
 	let aplicados = $derived([
 		...(cat
 			? [
 					{
+						clave: 'cat',
 						texto: catalogo.categoria(cat)?.nombre ?? cat,
-						quitar: () => cambiar((p) => (p.delete('cat'), p.delete('sub')))
+						quitar: () => elegirCategoria(null)
 					}
 				]
 			: []),
 		...(sub
-			? [{ texto: catalogo.sub(cat, sub)?.nombre ?? sub, quitar: () => poner('sub', null) }]
-			: []),
-		...marcas.map((m) => ({ texto: m, quitar: () => alternar('marca', m) })),
-		...(rango
 			? [
 					{
-						texto: RANGOS.find((r) => r.id === rango)?.nombre ?? rango,
+						clave: 'sub',
+						texto: catalogo.sub(cat, sub)?.nombre ?? sub,
+						quitar: () => poner('sub', null)
+					}
+				]
+			: []),
+		...marcas.map((m) => ({ clave: `marca-${m}`, texto: m, quitar: () => alternar('marca', m) })),
+		...(escribirRango(rango)
+			? [
+					{
+						clave: 'precio',
+						texto: textoRango(rango),
 						quitar: () => poner('precio', null)
 					}
 				]
 			: []),
-		...(marca('ofertas') ? [{ texto: 'En oferta', quitar: () => poner('ofertas', null) }] : []),
-		...(marca('outlet') ? [{ texto: 'Outlet', quitar: () => poner('outlet', null) }] : []),
+		...(marca('ofertas')
+			? [{ clave: 'En oferta', texto: 'En oferta', quitar: () => poner('ofertas', null) }]
+			: []),
+		...(marca('outlet')
+			? [{ clave: 'Outlet', texto: 'Outlet', quitar: () => poner('outlet', null) }]
+			: []),
 		...(marca('mayorista')
-			? [{ texto: 'Precio mayorista', quitar: () => poner('mayorista', null) }]
+			? [
+					{
+						clave: 'Precio mayorista',
+						texto: 'Precio mayorista',
+						quitar: () => poner('mayorista', null)
+					}
+				]
 			: []),
 		...(marca('gratis') && gratisDesde
-			? [{ texto: 'Envío gratis', quitar: () => poner('gratis', null) }]
+			? [{ clave: 'Envío gratis', texto: 'Envío gratis', quitar: () => poner('gratis', null) }]
 			: [])
 	]);
 
@@ -169,29 +226,64 @@
 	{/if}
 </svelte:head>
 
-{#snippet filtros()}
+{#snippet opcion(nombre: string, n: number, activa: boolean, onclick: () => void)}
+	<button
+		type="button"
+		class="hl-opcion"
+		class:activa
+		aria-pressed={activa}
+		disabled={n === 0 && !activa}
+		{onclick}
+	>
+		<span>{nombre}</span><span class="ts color-subtle">{n}</span>
+	</button>
+{/snippet}
+
+<!-- `tactil`: en el panel del celular, con el slider más grande. -->
+{#snippet filtros(tactil: boolean)}
 	<div class="ts flex flex-col gap-section">
 		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Categoría</legend>
 			{#each catalogo.categoriasVisibles as c (c.slug)}
-				{@const n = cuenta((p) => p.categoria === c.slug)}
-				<button
-					type="button"
-					class="hl-opcion"
-					class:activa={cat === c.slug}
-					disabled={n === 0}
-					onclick={() => poner('cat', cat === c.slug ? null : c.slug)}
-				>
-					<span>{c.nombre}</span><span class="ts color-subtle">{n}</span>
-				</button>
+				{@const subs = c.subs.filter((s) => catalogo.cuantosPorSub.get(`${c.slug}/${s.slug}`))}
+				{@const n = paraCategoria.filter((p) => p.categoria === c.slug).length}
+				{@const toda = cat === c.slug && !sub}
+				{#if subs.length === 0}
+					{@render opcion(c.nombre, n, toda, () => elegirCategoria(toda ? null : c.slug))}
+				{:else}
+					<Collapsible
+						class="hl-categoria"
+						bind:open={() => !!abiertas[c.slug], (v) => (abiertas[c.slug] = v)}
+					>
+						{#snippet trigger()}
+							<span class="hl-categoria-nombre" class:activa={cat === c.slug}>
+								<span>{c.nombre}</span><span class="ts color-subtle">{n}</span>
+							</span>
+						{/snippet}
+						<div class="hl-subs">
+							{@render opcion('Ver todo', n, toda, () => elegirCategoria(toda ? null : c.slug))}
+							{#each subs as s (s.slug)}
+								{@const activa = cat === c.slug && sub === s.slug}
+								{@render opcion(
+									s.nombre,
+									paraCategoria.filter((p) => p.categoria === c.slug && p.sub === s.slug).length,
+									activa,
+									() => elegirCategoria(c.slug, activa ? null : s.slug)
+								)}
+							{/each}
+						</div>
+					</Collapsible>
+				{/if}
 			{/each}
 		</fieldset>
 
 		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Marca</legend>
 			{#each catalogo.marcas as m (m)}
+				{@const n = paraMarca.filter((p) => p.marca === m).length}
 				<Checkbox
-					label={`${m} (${cuenta((p) => p.marca === m)})`}
+					label={`${m} (${n})`}
+					disabled={n === 0 && !marcas.includes(m)}
 					checked={marcas.includes(m)}
 					onchange={() => alternar('marca', m)}
 				/>
@@ -200,18 +292,30 @@
 
 		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Precio</legend>
-			{#each RANGOS as r (r.id)}
-				{@const n = cuenta((p) => p.precio >= r.min && p.precio < r.max)}
-				<button
-					type="button"
-					class="hl-opcion"
-					class:activa={rango === r.id}
-					disabled={n === 0}
-					onclick={() => poner('precio', rango === r.id ? null : r.id)}
-				>
-					<span>{r.nombre}</span><span class="ts color-subtle">{n}</span>
-				</button>
-			{/each}
+			{#if paradas.length >= 3}
+				<p class="ts type-copy-14 tabular-nums">{textoRango(elegido)}</p>
+				<!-- El aire de los costados es para que la manija no quede contra el borde del panel. -->
+				<div class="ts px-4">
+					<Slider
+						range
+						size={tactil ? 'lg' : 'md'}
+						ariaLabel="Precio"
+						values={paradas}
+						bind:value={tramo}
+						valueFormat={formatPrecio}
+						oncommit={aplicarPrecio}
+					/>
+				</div>
+			{:else if preciosPosibles.length}
+				<p class="ts type-copy-14 color-subtle">
+					{formatPrecio(Math.min(...preciosPosibles))}{Math.max(...preciosPosibles) >
+					Math.min(...preciosPosibles)
+						? ` a ${formatPrecio(Math.max(...preciosPosibles))}`
+						: ''}
+				</p>
+			{:else}
+				<p class="ts type-copy-14 color-subtle">Sin productos con los otros filtros.</p>
+			{/if}
 		</fieldset>
 
 		<fieldset class="hl-grupo">
@@ -274,7 +378,7 @@
 
 	{#if aplicados.length > 0}
 		<div class="ts flex flex-wrap items-center gap-quarter">
-			{#each aplicados as a (a.texto)}
+			{#each aplicados as a (a.clave)}
 				<Tag dismissible onclose={a.quitar} closeLabel={`Quitar ${a.texto}`}>{a.texto}</Tag>
 			{/each}
 			<Button
@@ -288,7 +392,7 @@
 	{/if}
 
 	<div class="hl-listado">
-		<aside class="hl-lateral" aria-label="Filtros">{@render filtros()}</aside>
+		<aside class="hl-lateral" aria-label="Filtros">{@render filtros(false)}</aside>
 		<div class="ts min-w-0">
 			{#if resultados.length === 0 && marca('ofertas') && !catalogo.hayOfertas}
 				<EmptyState
@@ -307,6 +411,11 @@
 					description="Probá quitando algún filtro, o buscá por la marca o el modelo."
 				>
 					{#snippet actions()}
+						{#if preciosPosibles.length}
+							<Button variant="primary" onclick={() => poner('precio', null)}>
+								Quitar el precio
+							</Button>
+						{/if}
 						<Button variant="secondary" href="/buscar">Ver todos los productos</Button>
 					{/snippet}
 				</EmptyState>
@@ -323,7 +432,7 @@
 </div>
 
 <Drawer bind:open={filtrosAbiertos} side="left" size="sm" title="Filtros">
-	{@render filtros()}
+	{@render filtros(true)}
 	{#snippet footer()}
 		<Button variant="primary" class="w-full" onclick={() => (filtrosAbiertos = false)}>
 			Ver {resultados.length}
@@ -388,6 +497,30 @@
 		color: var(--color-gray-1000);
 		font-weight: 600;
 	}
+	/* El disparador del Collapsible, alineado con las demás opciones del panel. */
+	.hl-grupo :global(.hl-categoria .collapsible-trigger) {
+		padding: 6px 0;
+		font-size: 14px;
+		font-weight: 400;
+		color: var(--color-gray-900);
+	}
+	.hl-categoria-nombre {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		justify-content: space-between;
+		gap: var(--ts-space-half);
+		text-align: start;
+	}
+	.hl-categoria-nombre.activa {
+		color: var(--color-gray-1000);
+		font-weight: 600;
+	}
+	.hl-subs {
+		display: flex;
+		flex-direction: column;
+		padding-inline: 22px 10px;
+	}
 	.hl-opcion:disabled {
 		opacity: 0.45;
 		cursor: default;
@@ -398,6 +531,16 @@
 		}
 		.hl-lateral {
 			display: none;
+		}
+		/* A 320 px, con «Filtros (1)» al lado, 190 px no entran. */
+		.hl-orden {
+			min-width: 0;
+			width: 144px;
+		}
+		.hl-opcion,
+		.hl-grupo :global(.hl-categoria .collapsible-trigger) {
+			min-height: 44px;
+			align-items: center;
 		}
 	}
 </style>
