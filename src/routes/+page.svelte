@@ -8,12 +8,15 @@
 		Button,
 		Card,
 		CardGrid,
+		CardMedia,
 		Carousel,
 		CarouselSlide,
 		EmptyState,
 		Grid,
 		Icon
 	} from '@taishods/ui';
+	import { page } from '$app/state';
+	import { leerApariencia } from '$lib/apariencia';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
@@ -42,6 +45,10 @@
 				? 'md:hidden'
 				: ''
 	);
+
+	// Ambilight y carrusel de las categorías: los decide HL (Tienda Online → Apariencia).
+	let apariencia = $derived(leerApariencia(page.data.apariencia));
+	let carruselCategorias = $derived(apariencia.carruseles.categorias);
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout, truck, store, landmark, credit-card, layers
 
@@ -358,7 +365,12 @@
 				{@render encabezado('t-categorias', 'Categorías', 'Elegí por tipo de herramienta.')}
 				<!-- Se desliza de costado (con el dedo, las flechas o el teclado); el ancho fijo de cada
 				     tarjeta deja asomar la siguiente. -->
-				<Carousel label="Categorías" showIndicators={false}>
+				<Carousel
+					label="Categorías"
+					showIndicators={carruselCategorias.indicador === 'puntos'}
+					loop={carruselCategorias.vuelta}
+					autoplay={carruselCategorias.pasa_solo * 1000}
+				>
 					{#each catalogo.categoriasVisibles as c (c.slug)}
 						{@const foto = catalogo.fotoDeCategoria.get(c.slug)}
 						<CarouselSlide label={c.nombre} class="w-160 sm:w-192">
@@ -369,15 +381,25 @@
 								class="h-full"
 							>
 								<div class="ts flex flex-col gap-half">
-									<AspectRatio ratio={1} class="radius-lg overflow-hidden bg-white">
-										{#if foto}
-											<img src={foto} alt="" loading="lazy" class="hl-foto-categoria" />
-										{:else}
-											<div class="ts flex items-center justify-center h-full color-subtle">
-												<Icon name={c.icono} size={32} />
-											</div>
-										{/if}
-									</AspectRatio>
+									{#if foto && apariencia.ambilight.tarjetas_categoria}
+										<CardMedia
+											src={foto}
+											alt=""
+											aspect="1/1"
+											ambilight
+											class="hl-media-categoria"
+										/>
+									{:else}
+										<AspectRatio ratio={1} class="radius-lg overflow-hidden bg-white">
+											{#if foto}
+												<img src={foto} alt="" loading="lazy" class="hl-foto-categoria" />
+											{:else}
+												<div class="ts flex items-center justify-center h-full color-subtle">
+													<Icon name={c.icono} size={32} />
+												</div>
+											{/if}
+										</AspectRatio>
+									{/if}
 									<div class="ts flex flex-col px-quarter pb-quarter min-w-0">
 										<p class="ts type-label-14-strong line-clamp-2">{c.nombre}</p>
 										<p class="ts type-label-12 color-subtle">
@@ -473,6 +495,13 @@
 	.hl-foto-categoria {
 		width: 100%;
 		height: 100%;
+		object-fit: contain;
+	}
+	/* Con ambilight, la foto nítida (la última del CardMedia) también entera, sobre blanco. */
+	:global(.hl-media-categoria) {
+		background: #fff;
+	}
+	:global(.hl-media-categoria img:last-of-type) {
 		object-fit: contain;
 	}
 </style>
