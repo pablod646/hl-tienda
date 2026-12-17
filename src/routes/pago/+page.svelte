@@ -47,7 +47,33 @@
 	// Cómo lo recibe. El envío lo cotiza HL con el transportista; sin envíos (HL no tiene uno
 	// conectado) sólo se retira en el local. Con Zipnova, los puntos de retiro vienen con la
 	// cotización, cada uno de un correo y con su precio (`catalogo.puntosEnvio`).
+	// Sólo las formas que prendió HL (`catalogo.entregas`); arranca en la primera.
+	// @taisho-icons: store, truck, map-pin
+	const FORMAS: { value: Entrega; label: string; description: string; icono: string }[] = [
+		{
+			value: 'retiro',
+			label: 'Retiro en el local',
+			description: 'Gratis. Lo retirás con tu documento y el número de pedido.',
+			icono: 'store'
+		},
+		{
+			value: 'domicilio',
+			label: 'Envío a domicilio',
+			description: 'Te lo lleva el correo a tu casa o a tu trabajo.',
+			icono: 'truck'
+		},
+		{
+			value: 'sucursal',
+			label: 'Retiro en una sucursal del correo',
+			description: 'Lo pasás a buscar por la sucursal que elijas, con tu documento.',
+			icono: 'map-pin'
+		}
+	];
+	let formas = $derived(FORMAS.filter((f) => catalogo.entregas[f.value]));
 	let entrega = $state<Entrega>('retiro');
+	$effect(() => {
+		if (formas.length && !formas.some((f) => f.value === entrega)) entrega = formas[0].value;
+	});
 	let dom = $state({ calle: '', numero: '', piso: '', localidad: '', provincia: '', cp: '' });
 	let cpSucursal = $state('');
 	let provinciaSucursal = $state('');
@@ -118,6 +144,15 @@
 		if (lista && !lista.some((x) => x.id === sucursalId)) sucursalId = '';
 		cot.elegir(sucursalId);
 	});
+	// A domicilio se ven las primeras cinco; el resto, con «Ver más» (o si la elegida es una de ésas).
+	const A_LA_VISTA = 5;
+	let verTodas = $state(false);
+	let opcionesVisibles = $derived.by(() => {
+		const todas = cot.opciones ?? [];
+		const i = todas.findIndex((o) => o.id === cot.opcionId);
+		return verTodas || i >= A_LA_VISTA ? todas : todas.slice(0, A_LA_VISTA);
+	});
+	let ocultas = $derived((cot.opciones?.length ?? 0) - opcionesVisibles.length);
 	let puntoElegido = $derived(cot.puntos?.find((x) => x.id === sucursalId) ?? null);
 	let costoEnvio = $derived(entrega === 'retiro' ? 0 : (cot.costo ?? 0));
 
@@ -375,36 +410,22 @@
 					<Card padding="md">
 						<div class="ts flex flex-col gap-base">
 							<h2 class="ts type-heading-20">¿Cómo lo recibís?</h2>
-							{#if !catalogo.hayEnvios}
+							{#if formas.length === 1}
 								<div class="ts flex items-center gap-half">
-									<Icon name="store" size={20} />
+									<Icon name={formas[0].icono} size={20} />
 									<div>
-										<p class="ts type-label-14-strong">Retiro en el local</p>
-										<p class="ts type-copy-14 color-subtle">
-											Gratis. Lo retirás con tu documento y el número de pedido.
-										</p>
+										<p class="ts type-label-14-strong">{formas[0].label}</p>
+										<p class="ts type-copy-14 color-subtle">{formas[0].description}</p>
 									</div>
 								</div>
-								<Note variant="info">Por ahora los pedidos se retiran en el local.</Note>
 							{:else}
 								<RadioGroup bind:value={entrega} aria-label="Cómo lo recibís">
-									<Radio
-										value="retiro"
-										label="Retiro en el local"
-										description="Gratis. Lo retirás con tu documento y el número de pedido."
-									/>
-									<Radio
-										value="domicilio"
-										label="Envío a domicilio"
-										description="Te lo lleva el correo a tu casa o a tu trabajo."
-									/>
-									<Radio
-										value="sucursal"
-										label="Retiro en una sucursal del correo"
-										description="Lo pasás a buscar por la sucursal que elijas, con tu documento."
-									/>
+									{#each formas as f (f.value)}
+										<Radio value={f.value} label={f.label} description={f.description} />
+									{/each}
 								</RadioGroup>
-
+							{/if}
+							{#if entrega !== 'retiro'}
 								{#if entrega === 'domicilio'}
 									<div class="hl-dos">
 										<Input
@@ -489,7 +510,12 @@
 											options={cot.puntos.map((x) => ({
 												value: x.id,
 												label: `${x.nombre} · ${x.gratis ? 'Gratis' : formatPrecio(x.costo)}`,
-												description: [x.transportista, x.direccion, x.localidad]
+												description: [
+													x.transportista,
+													x.direccion,
+													x.localidad,
+													textoLlega(x.llega)
+												]
 													.filter(Boolean)
 													.join(' · ')
 											}))}
@@ -551,38 +577,44 @@
 									{/if}
 								{/if}
 
-								{#if entrega !== 'retiro'}
-									<div aria-live="polite">
-										{#if cot.cargando}
-											<p class="ts type-copy-14 color-subtle">Calculando el envío…</p>
-										{:else if cot.error}
-											<Note variant="warning" title="No podemos calcular este envío">
-												{cot.error}
-											</Note>
-										{:else if entrega === 'domicilio' && cot.opciones && cot.opciones.length > 1}
-											<RadioGroup
-												label="¿Con qué correo?"
-												bind:value={() => cot.opcionId, (v) => cot.elegirOpcion(v)}
-											>
-												{#each cot.opciones as o (o.id)}
-													<Radio
-														value={o.id}
-														label={`${o.transportista} · ${o.gratis ? 'Gratis' : formatPrecio(o.costo)}`}
-														description={textoLlega(o.llega) || undefined}
-													/>
-												{/each}
-											</RadioGroup>
-										{:else if cot.costo !== null}
-											<p class="ts flex items-center gap-quarter type-label-14-strong">
-												<Icon name="truck" size={16} />
-												Envío{cot.transportista ? ` por ${cot.transportista}` : ''}: {cot.costo ===
-												0
-													? 'Gratis'
-													: formatPrecio(cot.costo)}
-											</p>
+								<div aria-live="polite">
+									{#if cot.cargando}
+										<p class="ts type-copy-14 color-subtle">Calculando el envío…</p>
+									{:else if cot.error}
+										<Note variant="warning" title="No podemos calcular este envío">
+											{cot.error}
+										</Note>
+									{:else if entrega === 'domicilio' && cot.opciones && cot.opciones.length > 1}
+										<RadioGroup
+											label="¿Con qué correo?"
+											bind:value={() => cot.opcionId, (v) => cot.elegirOpcion(v)}
+										>
+											{#each opcionesVisibles as o (o.id)}
+												<Radio
+													value={o.id}
+													label={o.servicio
+														? `${o.transportista} · ${o.servicio}`
+														: o.transportista}
+													description={`${o.gratis ? 'Gratis' : formatPrecio(o.costo)} · ${textoLlega(o.llega) || 'Sin fecha estimada'}`}
+												/>
+											{/each}
+										</RadioGroup>
+										{#if ocultas > 0}
+											<div>
+												<Button variant="ghost" size="sm" onclick={() => (verTodas = true)}>
+													Ver {ocultas === 1 ? '1 opción más' : `las ${ocultas} opciones más`}
+												</Button>
+											</div>
 										{/if}
-									</div>
-								{/if}
+									{:else if cot.costo !== null}
+										<p class="ts flex items-center gap-quarter type-label-14-strong">
+											<Icon name="truck" size={16} />
+											Envío{cot.transportista ? ` por ${cot.transportista}` : ''}: {cot.costo === 0
+												? 'Gratis'
+												: formatPrecio(cot.costo)}
+										</p>
+									{/if}
+								</div>
 							{/if}
 						</div>
 					</Card>

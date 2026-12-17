@@ -61,6 +61,8 @@ export type Punto = {
 export type Opcion = {
 	id: string;
 	transportista: string;
+	/** El servicio del correo («Estándar», «Express»); un HL anterior no lo manda. */
+	servicio?: string;
 	costo: number;
 	gratis: boolean;
 	llega: string | null;

@@ -37,12 +37,28 @@ export async function hl<T = any>(
  * Si HL hace envíos hoy y cómo se eligen las sucursales: `cotizacion` = vienen con la cotización,
  * cada una con su precio (Zipnova); `sucursales` = se buscan por código postal (Andreani).
  */
+/** Qué formas de entrega se ofrecen hoy (las prende el Jefe en HL). */
+export type Entregas = { retiro: boolean; domicilio: boolean; sucursal: boolean };
 export type Envios = {
 	disponible: boolean;
 	gratisDesde: number;
 	puntos: 'cotizacion' | 'sucursales';
+	entregas: Entregas;
 };
-const SIN_ENVIOS: Envios = { disponible: false, gratisDesde: 0, puntos: 'sucursales' };
+const SIN_ENVIOS: Envios = {
+	disponible: false,
+	gratisDesde: 0,
+	puntos: 'sucursales',
+	entregas: { retiro: true, domicilio: false, sucursal: false }
+};
+
+/** Lo que dice HL de las formas de entrega; un HL anterior no lo dice: todas, si hay envíos. */
+function leerEntregas(e: any, disponible: boolean): Entregas {
+	const domicilio = disponible && e?.domicilio !== false;
+	const sucursal = disponible && e?.sucursal !== false;
+	// Si no queda ninguna, el retiro se ofrece igual (lo mismo decide HL).
+	return { retiro: e?.retiro !== false || (!domicilio && !sucursal), domicilio, sucursal };
+}
 /** Lo que HL dice de los envíos y de las cuotas con Mercado Pago (una sola consulta). */
 export type DeHl = { envios: Envios; cuotas: OpcionCuotas[] };
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
@@ -73,7 +89,8 @@ export async function datosDeHl(): Promise<DeHl> {
 		? {
 				disponible: !!e.disponible,
 				gratisDesde: Number(e.gratisDesde) > 0 ? Number(e.gratisDesde) : 0,
-				puntos: e.puntos === 'cotizacion' ? 'cotizacion' : 'sucursales'
+				puntos: e.puntos === 'cotizacion' ? 'cotizacion' : 'sucursales',
+				entregas: leerEntregas(e.entregas, !!e.disponible)
 			}
 		: SIN_ENVIOS;
 	const cuotas = (Array.isArray(r.cuerpo?.cuotas) ? (r.cuerpo.cuotas as any[]) : [])

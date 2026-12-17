@@ -86,6 +86,8 @@ class Catalogo {
 	hayEnvios = $state(false);
 	/** Cómo se eligen las sucursales (ver `Envios` en `$lib/server/hl`). */
 	puntosEnvio = $state<'cotizacion' | 'sucursales'>('sucursales');
+	/** Qué formas de entrega se ofrecen hoy (las prende el Jefe en HL). */
+	entregas = $state({ retiro: true, domicilio: false, sucursal: false });
 	/** Desde qué monto de productos el envío es gratis. 0 = no hay envío gratis. */
 	envioGratisDesde = $state(0);
 
@@ -99,7 +101,12 @@ class Catalogo {
 		categorias: Categoria[];
 		demo: boolean;
 		pagoMpPct?: number;
-		envios?: { disponible: boolean; gratisDesde: number; puntos?: 'cotizacion' | 'sucursales' };
+		envios?: {
+			disponible: boolean;
+			gratisDesde: number;
+			puntos?: 'cotizacion' | 'sucursales';
+			entregas?: { retiro: boolean; domicilio: boolean; sucursal: boolean };
+		};
 		cuotas?: OpcionCuotas[];
 		ahora?: number;
 	}) {
@@ -107,6 +114,11 @@ class Catalogo {
 		reloj.sincronizar(d.ahora);
 		this.hayEnvios = !!d.envios?.disponible;
 		this.envioGratisDesde = this.hayEnvios ? (d.envios?.gratisDesde ?? 0) : 0;
+		this.entregas = d.envios?.entregas ?? {
+			retiro: true,
+			domicilio: this.hayEnvios,
+			sucursal: this.hayEnvios
+		};
 		this.puntosEnvio = d.envios?.puntos === 'cotizacion' ? 'cotizacion' : 'sucursales';
 		this.pagoMpPct = d.pagoMpPct ?? 0;
 		this.#crudos = d.productos;
