@@ -55,9 +55,12 @@
 	}
 
 	// El buscador es un Combobox del DS: lo que se escribe filtra (lo filtramos nosotros, con la
-	// misma búsqueda de /buscar) y cada opción es una dirección. Enter sin elegir busca el texto.
+	// misma búsqueda de /buscar) y cada opción es una dirección. La primera es siempre «Buscar …»:
+	// el Combobox deja marcada la primera al escribir, así que Enter busca lo escrito.
 	let consulta = $state(page.url.searchParams.get('q') ?? '');
-	let elegido = $state('');
+	// Lo último que se buscó: es lo que queda en el campo.
+	let elegido = $state(page.url.searchParams.get('q') ?? '');
+	let campo = $state<HTMLInputElement | null>(null);
 	const urlBusqueda = (t: string) => `/buscar?q=${encodeURIComponent(t.trim())}`;
 
 	let sugeridos = $derived(
@@ -70,42 +73,48 @@
 				)
 			: []
 	);
-	// Sin catálogo no se sugiere nada: diría «no encontramos» de algo que quizás está.
 	let opciones = $derived<SelectOption[]>(
-		consulta.trim().length < 2 || catalogo.caido
+		!consulta.trim()
 			? []
 			: [
-					...categoriasSugeridas.map((c) => ({
+					{
+						value: urlBusqueda(consulta),
+						label: `Buscar «${consulta.trim()}»`,
+						icon: 'search',
+						// Sin catálogo no se dice que no hay: quizás está.
+						description:
+							consulta.trim().length >= 2 &&
+							!catalogo.caido &&
+							!sugeridos.length &&
+							!categoriasSugeridas.length
+								? 'Sin sugerencias. Probá con la marca o el modelo.'
+								: undefined
+					},
+					...(catalogo.caido ? [] : categoriasSugeridas).map((c) => ({
 						value: `/buscar?cat=${c.slug}`,
 						label: c.nombre,
 						icon: c.icono,
 						group: 'Categorías'
 					})),
-					...sugeridos.map((p) => ({
+					...(catalogo.caido ? [] : sugeridos).map((p) => ({
 						value: `/p/${p.slug}`,
 						label: p.titulo,
 						description: marcaYModelo(p),
 						meta: formatPrecio(p.precio),
 						group: 'Productos'
-					})),
-					...(sugeridos.length
-						? [
-								{
-									value: urlBusqueda(consulta),
-									label: 'Ver todos los resultados',
-									icon: 'arrow-right'
-								}
-							]
-						: [])
+					}))
 				]
 	);
 
 	function ir(valor: string) {
-		const destino = opciones.some((o) => o.value === valor) ? valor : urlBusqueda(valor);
-		if (!valor.trim()) return;
-		// El campo queda con lo buscado, no con el nombre de la opción elegida.
-		elegido = '';
-		goto(destino);
+		// Al salir del campo el Combobox también confirma (si lo escrito es igual a una opción):
+		// irse a otro lado no es elegir.
+		const eligio = document.hasFocus() && document.activeElement === campo;
+		const buscado = valor === urlBusqueda(consulta) ? consulta.trim() : '';
+		// En el campo queda lo buscado, no el nombre de la opción elegida.
+		elegido = buscado;
+		if (!valor) consulta = '';
+		else if (eligio) goto(valor);
 	}
 </script>
 
@@ -129,11 +138,11 @@
 		<div class="hl-buscador" role="search">
 			<Combobox
 				size="lg"
-				allowCustom
 				clearable
 				aria-label="Buscar productos"
 				placeholder="Buscá por producto, marca o modelo"
-				emptyText={`No encontramos «${consulta.trim()}». Probá con la marca o el modelo.`}
+				emptyText="Escribí un producto, una marca o un modelo."
+				bind:ref={campo}
 				options={opciones}
 				onsearch={(t) => (consulta = t)}
 				bind:value={elegido}
@@ -277,6 +286,12 @@
 		max-width: 680px;
 		width: 100%;
 		justify-self: center;
+	}
+	/* En el celular el DS recorta el dato de la derecha («$ 84.99…»): un precio va siempre entero y
+	   lo que se acorta es el nombre. */
+	.hl-buscador :global([data-select-option-meta]) {
+		flex-shrink: 0;
+		max-width: none;
 	}
 	.hl-menu {
 		display: none;
