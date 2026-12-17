@@ -24,7 +24,7 @@ export async function leerPortada(): Promise<SlidePortada[]> {
 	if (!base || !clave || !sitio) return [];
 	try {
 		const res = await fetch(
-			`${base}/rest/v1/portada?select=id,tipo,imagen_ruta,imagen_celular_ruta,video_ruta,poster_ruta,titulo,bajada,boton_texto,enlace,enlace_externo,dispositivo&order=orden`,
+			`${base}/rest/v1/portada?select=id,tipo,imagen_ruta,imagen_celular_ruta,video_ruta,poster_ruta,titulo,bajada,boton_texto,enlace,dispositivo&order=orden`,
 			{
 				headers: {
 					apikey: clave,
@@ -48,7 +48,6 @@ export async function leerPortada(): Promise<SlidePortada[]> {
 			bajada: f.bajada ?? '',
 			boton: f.boton_texto ?? '',
 			enlace: f.enlace ?? null,
-			externo: !!f.enlace_externo,
 			dispositivo: f.dispositivo
 		}));
 		guardado = { hasta: Date.now() + DURA_MS, valor };

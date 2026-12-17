@@ -46,8 +46,10 @@
 				: ''
 	);
 
-	// Ambilight y carrusel de las categorías: los decide HL (Tienda Online → Apariencia).
+	// Ambilight (portada y categorías) y carrusel de las categorías: los decide HL (Tienda Online → Apariencia).
 	let apariencia = $derived(leerApariencia(page.data.apariencia));
+	// El generador de CSS del DS sólo trae el resplandor del Carousel si encuentra el nombre del
+	// atributo entre comillas (no reconoce la prop; PROBLEMAS-TAISHODS.md #49 de HL): 'data-ts-carousel-ambilight'
 	let carruselCategorias = $derived(apariencia.carruseles.categorias);
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout, truck, store, landmark, credit-card, layers
@@ -151,20 +153,19 @@
 
 {#snippet slide(s: SlidePortada, pantalla: 'escritorio' | 'celular', i: number)}
 	{@const imagen = pantalla === 'celular' ? s.imagenCelular || s.imagen : s.imagen}
-	<!-- La primera carga ya; las demás, cuando hace falta. -->
+	<!-- La primera carga ya; las demás, cuando hace falta. Sin marco propio (borde, esquinas ni
+	     recorte): la contención es la del Carousel. -->
 	{@const carga = i === 0 ? 'eager' : 'lazy'}
-	<div
-		class={[
-			'ts relative overflow-hidden radius-2xl border border-gray-200',
-			pantalla === 'celular' ? 'aspect-square' : 'hl-portada-ancha'
-		]}
-	>
+	<div class={['ts relative', pantalla === 'celular' ? 'aspect-square' : 'hl-portada-ancha']}>
 		{#if s.tipo === 'texto'}
-			<div class="ts absolute inset-0 bg-linear-to-b from-brand-100 to-background-100"></div>
+			<div
+				class="ts absolute inset-0 radius-xl bg-linear-to-b from-brand-100 to-background-100"
+			></div>
 		{:else if s.tipo === 'video' && !movimientoReducido.current && seVe(pantalla)}
 			<video
 				src={s.video}
 				poster={s.poster ?? undefined}
+				crossorigin={apariencia.ambilight.portada ? 'anonymous' : undefined}
 				autoplay
 				muted
 				loop
@@ -184,7 +185,7 @@
 		{#if s.titulo || s.bajada || (s.boton && s.enlace)}
 			<div
 				class={[
-					'ts absolute inset-0 flex flex-col justify-end gap-half p-base lg:p-section',
+					'ts absolute inset-0 flex flex-col justify-end gap-half p-base lg:p-section radius-xl hl-textos',
 					s.tipo !== 'texto' && 'hl-velo'
 				]}
 			>
@@ -207,13 +208,7 @@
 				{/if}
 				{#if s.boton && s.enlace}
 					<div class="ts flex">
-						<Button
-							variant="primary"
-							size="lg"
-							href={s.enlace}
-							target={s.externo ? '_blank' : undefined}
-							rel={s.externo ? 'noopener' : undefined}
-						>
+						<Button variant="primary" size="lg" href={s.enlace}>
 							{s.boton}
 						</Button>
 					</div>
@@ -222,23 +217,20 @@
 		{/if}
 		{#if s.enlace && !s.boton}
 			<!-- Sin botón, el slide entero lleva al destino. -->
-			<a
-				href={s.enlace}
-				target={s.externo ? '_blank' : undefined}
-				rel={s.externo ? 'noopener' : undefined}
-				class="ts absolute inset-0"
-				aria-label={s.titulo || 'Ver más'}
-			></a>
+			<a href={s.enlace} class="ts absolute inset-0" aria-label={s.titulo || 'Ver más'}></a>
 		{/if}
 	</div>
 {/snippet}
 
+<!-- El ambilight sigue también al video: por eso «live», que pide el video con CORS (crossorigin).
+     Sólo en el carrusel que se ve: el otro está escondido por CSS. -->
 {#snippet portada(lista: SlidePortada[], pantalla: 'escritorio' | 'celular')}
 	<Carousel
 		label="Novedades y promociones"
 		autoplay={lista.length > 1 ? 6000 : 0}
 		loop={lista.length > 1}
 		showIndicators={lista.length > 1}
+		ambilight={apariencia.ambilight.portada && seVe(pantalla) ? 'live' : false}
 	>
 		{#each lista as s, i (s.id)}
 			<CarouselSlide label={s.titulo || `Slide ${i + 1}`}>
@@ -487,6 +479,11 @@
 	/* El degradé que deja leer el texto sobre una foto: el DS no tiene opacidades intermedias. */
 	.hl-velo {
 		background: linear-gradient(to top, rgb(0 0 0 / 0.6), transparent 75%);
+	}
+	/* El ambilight copia el slide entero: sin el degradé ni los textos, el color sale sólo de la
+	   imagen (como en la documentación del DS). */
+	:global([data-carousel-ambilight-copy]) .hl-textos {
+		display: none;
 	}
 	.hl-claro {
 		color: #fff;
