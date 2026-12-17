@@ -20,6 +20,28 @@
 	import { movimientoReducido } from '$lib/movimiento.svelte';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { vistos } from '$lib/vistos.svelte';
+	import { slidesPara, type SlidePortada } from '$lib/portada';
+	import { MediaQuery } from 'svelte/reactivity';
+
+	let { data } = $props();
+	// Un carrusel por tamaño de pantalla: así cada uno cuenta (en sus puntos) sólo los suyos.
+	let slidesCelular = $derived(slidesPara(data.slides, 'celular'));
+	let slidesEscritorio = $derived(slidesPara(data.slides, 'escritorio'));
+	// Los dos carruseles están en la página (se esconden por CSS): el video se monta sólo en el que
+	// se ve, para que el celular no baje el de escritorio. Antes de cargar, se supone escritorio.
+	const pantallaAncha = new MediaQuery('(min-width: 768px)', true);
+	const seVe = (pantalla: 'escritorio' | 'celular') =>
+		(pantalla === 'escritorio') === pantallaAncha.current;
+	// Donde no hay slides se ve el bloque fijo de siempre.
+	let claseBloqueFijo = $derived(
+		slidesCelular.length
+			? slidesEscritorio.length
+				? null
+				: 'max-md:hidden'
+			: slidesEscritorio.length
+				? 'md:hidden'
+				: ''
+	);
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, truck, store, landmark, credit-card, layers
 
@@ -93,6 +115,135 @@
 	});
 </script>
 
+{#snippet beneficiosGrid(ancho = false)}
+	<Grid
+		cols={ancho ? { base: 2, lg: Math.min(beneficios.length, 4) } : 2}
+		bordered
+		class="radius-xl bg-background-100"
+	>
+		{#each beneficios as b, i (b.titulo)}
+			<Grid.Cell
+				solid={false}
+				colSpan={!ancho && beneficios.length % 2 === 1 && i === beneficios.length - 1
+					? 2
+					: undefined}
+			>
+				<div
+					class="ts flex flex-col md:flex-row items-start gap-quarter md:gap-half p-half md:p-base min-w-0"
+				>
+					<Icon name={b.icono} size={20} />
+					<div class="ts flex flex-col min-w-0">
+						<p class="ts type-label-14-strong">{b.titulo}</p>
+						<p class="ts type-copy-14 color-subtle max-md:hidden">{b.detalle}</p>
+					</div>
+				</div>
+			</Grid.Cell>
+		{/each}
+	</Grid>
+{/snippet}
+
+{#snippet slide(s: SlidePortada, pantalla: 'escritorio' | 'celular', i: number)}
+	{@const imagen = pantalla === 'celular' ? s.imagenCelular || s.imagen : s.imagen}
+	<!-- La primera carga ya; las demás, cuando hace falta. -->
+	{@const carga = i === 0 ? 'eager' : 'lazy'}
+	<div
+		class={[
+			'ts relative overflow-hidden radius-2xl border border-gray-200',
+			pantalla === 'celular' ? 'aspect-square' : 'hl-portada-ancha'
+		]}
+	>
+		{#if s.tipo === 'texto'}
+			<div class="ts absolute inset-0 bg-linear-to-b from-brand-100 to-background-100"></div>
+		{:else if s.tipo === 'video' && !movimientoReducido.current && seVe(pantalla)}
+			<video
+				src={s.video}
+				poster={s.poster ?? undefined}
+				autoplay
+				muted
+				loop
+				playsinline
+				preload={i === 0 ? 'auto' : 'metadata'}
+				aria-label={s.titulo || undefined}
+				class="ts absolute inset-0 w-full h-full object-cover"
+			></video>
+		{:else if s.tipo === 'video' ? s.poster : imagen}
+			<img
+				src={s.tipo === 'video' ? s.poster : imagen}
+				alt={s.titulo}
+				loading={carga}
+				class="ts absolute inset-0 w-full h-full object-cover"
+			/>
+		{/if}
+		{#if s.titulo || s.bajada || (s.boton && s.enlace)}
+			<div
+				class={[
+					'ts absolute inset-0 flex flex-col justify-end gap-half p-base lg:p-section',
+					s.tipo !== 'texto' && 'hl-velo'
+				]}
+			>
+				{#if s.titulo}
+					<p
+						class={[
+							'ts type-heading-24 md:type-heading-40 line-clamp-2',
+							s.tipo !== 'texto' && 'hl-claro'
+						]}
+					>
+						{s.titulo}
+					</p>
+				{/if}
+				{#if s.bajada}
+					<p
+						class={['ts type-copy-16 max-md:hidden line-clamp-2', s.tipo !== 'texto' && 'hl-claro']}
+					>
+						{s.bajada}
+					</p>
+				{/if}
+				{#if s.boton && s.enlace}
+					<div class="ts flex">
+						<Button
+							variant="primary"
+							size="lg"
+							href={s.enlace}
+							target={s.externo ? '_blank' : undefined}
+							rel={s.externo ? 'noopener' : undefined}
+						>
+							{s.boton}
+						</Button>
+					</div>
+				{/if}
+			</div>
+		{/if}
+		{#if s.enlace && !s.boton}
+			<!-- Sin botón, el slide entero lleva al destino. -->
+			<a
+				href={s.enlace}
+				target={s.externo ? '_blank' : undefined}
+				rel={s.externo ? 'noopener' : undefined}
+				class="ts absolute inset-0"
+				aria-label={s.titulo || 'Ver más'}
+			></a>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet portada(lista: SlidePortada[], pantalla: 'escritorio' | 'celular')}
+	<Carousel
+		label="Novedades y promociones"
+		autoplay={lista.length > 1 ? 6000 : 0}
+		loop={lista.length > 1}
+		showIndicators={lista.length > 1}
+	>
+		{#each lista as s, i (s.id)}
+			<CarouselSlide label={s.titulo || `Slide ${i + 1}`}>
+				{@render slide(s, pantalla, i)}
+			</CarouselSlide>
+		{/each}
+	</Carousel>
+	{#if catalogo.visibles.length > 0}
+		{@render beneficiosGrid(true)}
+	{/if}
+{/snippet}
+
 {#snippet encabezado(id: string, titulo: string, bajada: string, href?: string)}
 	<div class="ts flex items-end justify-between gap-base">
 		<div class="ts flex flex-col gap-quarter min-w-0">
@@ -127,54 +278,65 @@
 {/snippet}
 
 <div class="ts flex flex-col gap-section md:gap-double">
-	<section
-		class="ts flex flex-col p-base lg:p-section radius-2xl border border-gray-200 bg-linear-to-b from-brand-100 to-background-100"
-		aria-labelledby="t-portada"
-	>
-		<Grid cols={{ base: 1, lg: 'portada' }} gap="base" class="items-center">
-			<div class="ts flex flex-col gap-base min-w-0">
-				<p class="ts type-label-14 color-subtle max-md:hidden">
-					Herramientas Litoral · Tienda oficial
-				</p>
-				<h1 id="t-portada" class="ts type-heading-24 md:type-heading-40 lg:type-heading-48">
-					Herramientas para trabajar, al mejor precio
-				</h1>
-				{#if catalogo.visibles.length > 0}
-					<p class="ts type-copy-16 color-subtle max-md:hidden">
-						Marcas reconocidas, precio que baja por cantidad y garantía oficial con factura en cada
-						compra.
-					</p>
-					<div class="ts flex flex-wrap gap-half">
-						<Button variant="primary" size="lg" href="/buscar">Ver catálogo</Button>
-						{#if catalogo.hayOfertas}
-							<Button variant="secondary" size="lg" href="/buscar?ofertas=1">Ver ofertas</Button>
+	{#if claseBloqueFijo !== null}
+		<div class={['ts', claseBloqueFijo]}>
+			<section
+				class="ts flex flex-col p-base lg:p-section radius-2xl border border-gray-200 bg-linear-to-b from-brand-100 to-background-100"
+				aria-labelledby="t-portada"
+			>
+				<Grid cols={{ base: 1, lg: 'portada' }} gap="base" class="items-center">
+					<div class="ts flex flex-col gap-base min-w-0">
+						<p class="ts type-label-14 color-subtle max-md:hidden">
+							Herramientas Litoral · Tienda oficial
+						</p>
+						<h1 id="t-portada" class="ts type-heading-24 md:type-heading-40 lg:type-heading-48">
+							Herramientas para trabajar, al mejor precio
+						</h1>
+						{#if catalogo.visibles.length > 0}
+							<p class="ts type-copy-16 color-subtle max-md:hidden">
+								Marcas reconocidas, precio que baja por cantidad y garantía oficial con factura en
+								cada compra.
+							</p>
+							<div class="ts flex flex-wrap gap-half">
+								<Button variant="primary" size="lg" href="/buscar">Ver catálogo</Button>
+								{#if catalogo.hayOfertas}
+									<Button variant="secondary" size="lg" href="/buscar?ofertas=1">
+										Ver ofertas
+									</Button>
+								{/if}
+							</div>
 						{/if}
 					</div>
-				{/if}
-			</div>
-			{#if catalogo.visibles.length > 0}
-				<!-- Son texto: no se tocan ni llevan a ningún lado. -->
-				<Grid cols={2} bordered class="radius-xl bg-background-100">
-					{#each beneficios as b, i (b.titulo)}
-						<Grid.Cell
-							solid={false}
-							colSpan={beneficios.length % 2 === 1 && i === beneficios.length - 1 ? 2 : undefined}
-						>
-							<div
-								class="ts flex flex-col md:flex-row items-start gap-quarter md:gap-half p-half md:p-base min-w-0"
-							>
-								<Icon name={b.icono} size={20} />
-								<div class="ts flex flex-col min-w-0">
-									<p class="ts type-label-14-strong">{b.titulo}</p>
-									<p class="ts type-copy-14 color-subtle max-md:hidden">{b.detalle}</p>
-								</div>
-							</div>
-						</Grid.Cell>
-					{/each}
+					{#if catalogo.visibles.length > 0}
+						<!-- Son texto: no se tocan ni llevan a ningún lado. -->
+						{@render beneficiosGrid()}
+					{/if}
 				</Grid>
-			{/if}
-		</Grid>
-	</section>
+			</section>
+		</div>
+	{/if}
+	{#if slidesCelular.length || slidesEscritorio.length}
+		<!-- Un solo título de la página, donde se ve el carrusel (el bloque fijo trae el suyo). -->
+		<h1
+			class={[
+				'ts sr-only',
+				!slidesCelular.length && 'max-md:hidden',
+				!slidesEscritorio.length && 'md:hidden'
+			]}
+		>
+			Herramientas Litoral · Tienda oficial
+		</h1>
+	{/if}
+	{#if slidesCelular.length}
+		<div class="ts flex flex-col gap-base md:hidden">
+			{@render portada(slidesCelular, 'celular')}
+		</div>
+	{/if}
+	{#if slidesEscritorio.length}
+		<div class="ts flex flex-col gap-base max-md:hidden">
+			{@render portada(slidesEscritorio, 'escritorio')}
+		</div>
+	{/if}
 
 	{#if catalogo.visibles.length === 0}
 		<EmptyState
@@ -296,6 +458,17 @@
 </div>
 
 <style>
+	/* La portada en escritorio: una franja ancha (3 a 1), no 16:9, que ocuparía toda la pantalla. */
+	.hl-portada-ancha {
+		aspect-ratio: 3 / 1;
+	}
+	/* El degradé que deja leer el texto sobre una foto: el DS no tiene opacidades intermedias. */
+	.hl-velo {
+		background: linear-gradient(to top, rgb(0 0 0 / 0.6), transparent 75%);
+	}
+	.hl-claro {
+		color: #fff;
+	}
 	/* La foto de la categoría se ve entera, sobre blanco: son fotos de producto. */
 	.hl-foto-categoria {
 		width: 100%;
