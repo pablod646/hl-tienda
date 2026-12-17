@@ -8,6 +8,7 @@ import { env } from '$env/dynamic/private';
 
 export const hlConfigurado = () => !!env.HL_URL && !!env.TIENDA_CLAVE;
 
+import { leerApariencia, type Apariencia } from '$lib/apariencia';
 import type { OpcionCuotas } from '$lib/precio';
 
 export async function hl<T = any>(
@@ -59,9 +60,14 @@ function leerEntregas(e: any, disponible: boolean): Entregas {
 	// Si no queda ninguna, el retiro se ofrece igual (lo mismo decide HL).
 	return { retiro: e?.retiro !== false || (!domicilio && !sucursal), domicilio, sucursal };
 }
-/** Lo que HL dice de los envíos y de las cuotas con Mercado Pago (una sola consulta). */
-export type DeHl = { envios: Envios; cuotas: OpcionCuotas[] };
+/**
+ * Lo que HL dice de los envíos, de las cuotas con Mercado Pago y de cómo se ve el sitio
+ * (ambilight y carruseles), en una sola consulta.
+ */
+export type DeHl = { envios: Envios; cuotas: OpcionCuotas[]; apariencia: Apariencia };
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
+// La última apariencia que mandó HL: si un día no contesta, el sitio no cambia de aspecto.
+let ultimaApariencia: Apariencia | null = null;
 
 /**
  * Si HL hace envíos hoy (tiene conectado un transportista) y desde qué monto de productos
@@ -83,7 +89,9 @@ export function olvidarDatosDeHl() {
 
 export async function datosDeHl(): Promise<DeHl> {
 	if (guardadoDeHl && guardadoDeHl.hasta > Date.now()) return guardadoDeHl.valor;
-	const r = await hl<{ envios?: Partial<Envios>; cuotas?: unknown }>('/api/tienda/pedidos');
+	const r = await hl<{ envios?: Partial<Envios>; cuotas?: unknown; apariencia?: unknown }>(
+		'/api/tienda/pedidos'
+	);
 	const e = r.status === 200 ? r.cuerpo?.envios : null;
 	const envios: Envios = e
 		? {
@@ -97,7 +105,12 @@ export async function datosDeHl(): Promise<DeHl> {
 		.map((c) => ({ cuotas: Number(c?.cuotas), costo_pct: Number(c?.costo_pct) }))
 		.filter((c) => c.cuotas > 1 && c.costo_pct > 0)
 		.sort((a, b) => a.cuotas - b.cuotas);
-	const valor = { envios, cuotas };
+	// Si HL no contesta, la última que mandó; un HL anterior no la manda: el sitio se ve como antes.
+	const apariencia =
+		r.status === 200
+			? (ultimaApariencia = leerApariencia(r.cuerpo?.apariencia))
+			: (ultimaApariencia ?? leerApariencia(null));
+	const valor = { envios, cuotas, apariencia };
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
 	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };
 	return valor;

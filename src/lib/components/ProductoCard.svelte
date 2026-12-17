@@ -19,6 +19,8 @@
 		Icon,
 		VisuallyHidden
 	} from '@taishods/ui';
+	import { page } from '$app/state';
+	import { leerApariencia } from '$lib/apariencia';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	import type { Producto } from '$lib/datos';
@@ -27,6 +29,11 @@
 	import { marcaYModelo } from '$lib/sku';
 
 	let { producto: p }: { producto: Producto } = $props();
+
+	// Ambilight y carrusel de fotos: los decide HL (Tienda Online → Apariencia).
+	let apariencia = $derived(leerApariencia(page.data.apariencia));
+	let carrusel = $derived(apariencia.carruseles.producto);
+	let resplandor = $derived(apariencia.ambilight.tarjetas_producto);
 
 	let oferta = $derived(pctOferta(p));
 	let primerNivel = $derived(nivelesQueBajan(p)[0]);
@@ -76,7 +83,13 @@
 		     ambilight se sale a propósito. Por eso va afuera del riel, DETRÁS de la foto: el mismo CardMedia
 		     del DS con la foto que se está mirando, del que sólo se usa el resplandor. -->
 			<div class="hl-marco">
-				<Carousel label={`Fotos de ${p.titulo}`} loop bind:index={actual}>
+				<Carousel
+					label={`Fotos de ${p.titulo}`}
+					loop={carrusel.vuelta}
+					autoplay={carrusel.pasa_solo * 1000}
+					showIndicators={carrusel.indicador === 'puntos'}
+					bind:index={actual}
+				>
 					{#each fotos as foto, i (foto)}
 						<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
 							<a
@@ -95,7 +108,9 @@
 						</CarouselSlide>
 					{/each}
 				</Carousel>
-				<CardMedia src={fotos[actual]} alt="" aspect="1/1" ambilight class="hl-resplandor" />
+				{#if resplandor}
+					<CardMedia src={fotos[actual]} alt="" aspect="1/1" ambilight class="hl-resplandor" />
+				{/if}
 			</div>
 		{:else}
 			<a
@@ -106,7 +121,7 @@
 				class:hl-cubre={p.ajustes?.[fotos[0]] === 'cubrir'}
 				class:hl-blanca={p.ajustes?.[fotos[0]] === 'contener'}
 			>
-				<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight />
+				<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight={resplandor} />
 			</a>
 		{/if}
 	</div>

@@ -8,7 +8,11 @@
 	// · Las miniaturas nunca superan el alto de la foto: si son muchas, se desplazan.
 	// · El video es un ítem más de la galería, con su miniatura; no un bloque suelto abajo.
 	// · En el celular se desliza con el dedo.
+	// · Ambilight, dónde van las miniaturas y si da la vuelta los decide HL (Tienda Online →
+	//   Apariencia). Sin miniaturas, los puntos sirven para elegir también en la computadora.
 	import { Card, CardMedia, Icon } from '@taishods/ui';
+	import { page } from '$app/state';
+	import { leerApariencia } from '$lib/apariencia';
 
 	let {
 		fotos,
@@ -22,6 +26,11 @@
 		/** Cómo entra cada foto en el cuadro, por su dirección (lo decide HL). */
 		ajustes?: Record<string, 'contener' | 'cubrir'>;
 	} = $props();
+
+	let apariencia = $derived(leerApariencia(page.data.apariencia));
+	let miniaturas = $derived(apariencia.carruseles.galeria.miniaturas);
+	let vuelta = $derived(apariencia.carruseles.galeria.vuelta);
+	let resplandor = $derived(apariencia.ambilight.galeria);
 
 	type Item = { tipo: 'foto' | 'video'; src: string };
 	let items = $derived<Item[]>([
@@ -39,7 +48,11 @@
 	});
 	let item = $derived(items[Math.min(actual, items.length - 1)]);
 
-	const ir = (n: number) => (actual = (n + items.length) % items.length);
+	// Sin vuelta, en la primera y en la última no pasa nada.
+	const ir = (n: number) =>
+		(actual = vuelta
+			? (n + items.length) % items.length
+			: Math.max(0, Math.min(n, items.length - 1)));
 
 	// Deslizar en el celular.
 	let inicioX: number | null = null;
@@ -56,8 +69,13 @@
 	}
 </script>
 
-<div class="hl-galeria" class:sola={items.length < 2}>
-	{#if items.length > 1}
+<div
+	class="hl-galeria"
+	class:sola={items.length < 2 || miniaturas === 'ninguna'}
+	class:abajo={miniaturas === 'abajo'}
+	class:sin-miniaturas={miniaturas === 'ninguna'}
+>
+	{#if items.length > 1 && miniaturas !== 'ninguna'}
 		<div class="hl-tira">
 			<div class="hl-miniaturas" role="tablist" aria-label="Fotos y videos del producto">
 				{#each items as it, i (it.src)}
@@ -110,14 +128,22 @@
 				onpointerup={soltar}
 			>
 				{#key item.src}
-					<CardMedia src={item.src} {alt} aspect="1/1" ambilight />
+					<CardMedia src={item.src} {alt} aspect="1/1" ambilight={resplandor} />
 				{/key}
 			</div>
 		{/if}
 		{#if items.length > 1}
-			<div class="hl-puntos" aria-hidden="true">
+			<div class="hl-puntos" role="group" aria-label="Elegir foto">
 				{#each items as it, i (it.src)}
-					<span class:activo={i === actual}></span>
+					<button
+						type="button"
+						class:activo={i === actual}
+						aria-label={it.tipo === 'video'
+							? `Video ${i - fotos.length + 1}`
+							: `Foto ${i + 1} de ${fotos.length}`}
+						aria-current={i === actual ? 'true' : undefined}
+						onclick={() => (actual = i)}
+					></button>
 				{/each}
 			</div>
 		{/if}
@@ -231,17 +257,52 @@
 	.hl-puntos {
 		display: none;
 		justify-content: center;
-		gap: 6px;
+		gap: 0;
 		padding-top: var(--ts-space-half);
 	}
-	.hl-puntos span {
+	/* Cada punto es un botón: el punto se dibuja chico, pero se toca un cuadro de 18 × 24 px, sin
+	   pisarse con el de al lado. */
+	.hl-puntos button {
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 24px;
+		margin-block: -9px;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+	.hl-puntos button::before {
+		content: '';
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;
 		background: var(--color-gray-400);
 	}
-	.hl-puntos span.activo {
+	.hl-puntos button.activo::before {
 		background: var(--color-gray-1000);
+	}
+	/* Sin miniaturas, los puntos también en la computadora. */
+	.hl-galeria.sin-miniaturas .hl-puntos {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	/* Miniaturas abajo: una fila que se desplaza de costado, debajo de la foto. */
+	.hl-galeria.abajo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.hl-galeria.abajo .hl-tira {
+		order: 2;
+	}
+	.hl-galeria.abajo .hl-miniaturas {
+		position: static;
+		flex-direction: row;
+		overflow-x: auto;
+		overflow-y: hidden;
+	}
+	.hl-galeria.abajo .hl-miniatura {
+		width: 72px;
 	}
 	.hl-ayuda {
 		padding-top: var(--ts-space-half);
