@@ -4,7 +4,7 @@
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import { movimientoReducido } from '$lib/movimiento.svelte';
 
-	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
+	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout
 
 	const deCategoria = (slug: string) => catalogo.visibles.filter((p) => p.categoria === slug);
 	const deSub = (cat: string, sub: string) => deCategoria(cat).filter((p) => p.sub === sub).length;

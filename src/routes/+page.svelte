@@ -21,7 +21,7 @@
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { vistos } from '$lib/vistos.svelte';
 
-	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, truck, store, landmark, credit-card, layers
+	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout, truck, store, landmark, credit-card, layers
 
 	let normales = $derived(catalogo.visibles.filter((p) => !p.outlet && !p.liquidacion));
 	// Las que terminan antes, primero.
