@@ -97,7 +97,9 @@
 
 		<form class="hl-buscador" role="search" onsubmit={enviar}>
 			<Input
-				type="search"
+				type="text"
+				enterkeyhint="search"
+				clearable
 				size="lg"
 				ariaLabel="Buscar productos"
 				placeholder="Buscá por producto, marca o modelo"
@@ -282,6 +284,7 @@
 	}
 	.hl-sugerencias {
 		position: absolute;
+		z-index: 10;
 		top: calc(100% + 6px);
 		left: 0;
 		right: 0;
