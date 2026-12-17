@@ -2,8 +2,8 @@
 	// Encabezado: el buscador es el centro, siempre visible, con sugerencias mientras se escribe.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge, Button, Drawer, Icon, Input } from '@taishods/ui';
-	import { catalogo, imagenes, productosTexto } from '$lib/catalogo.svelte';
+	import { Badge, Button, Combobox, Drawer, Icon, type SelectOption } from '@taishods/ui';
+	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
 	import { buscar, marcaYModelo } from '$lib/sku';
@@ -11,8 +11,6 @@
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout
 
-	let consulta = $state(page.url.searchParams.get('q') ?? '');
-	let foco = $state(false);
 	// Celular: las categorías se abren en un panel lateral.
 	let menuAbierto = $state(false);
 	// Segundo nivel del panel del celular: la categoría que se abrió (sus subcategorías).
@@ -56,6 +54,15 @@
 		}
 	}
 
+	// El buscador es un Combobox del DS: lo que se escribe filtra (lo filtramos nosotros, con la
+	// misma búsqueda de /buscar) y cada opción es una dirección. La primera es siempre «Buscar …»:
+	// el Combobox deja marcada la primera al escribir, así que Enter busca lo escrito.
+	let consulta = $state(page.url.searchParams.get('q') ?? '');
+	// Lo último que se buscó: es lo que queda en el campo.
+	let elegido = $state(page.url.searchParams.get('q') ?? '');
+	let campo = $state<HTMLInputElement | null>(null);
+	const urlBusqueda = (t: string) => `/buscar?q=${encodeURIComponent(t.trim())}`;
+
 	let sugeridos = $derived(
 		consulta.trim().length >= 2 ? buscar(catalogo.visibles, consulta).slice(0, 5) : []
 	);
@@ -66,16 +73,49 @@
 				)
 			: []
 	);
-	// Sin catálogo no se sugiere nada: diría «no encontramos» de algo que quizás está.
-	let abierto = $derived(foco && consulta.trim().length >= 2 && !catalogo.caido);
+	let opciones = $derived<SelectOption[]>(
+		!consulta.trim()
+			? []
+			: [
+					{
+						value: urlBusqueda(consulta),
+						label: `Buscar «${consulta.trim()}»`,
+						icon: 'search',
+						// Sin catálogo no se dice que no hay: quizás está.
+						description:
+							consulta.trim().length >= 2 &&
+							!catalogo.caido &&
+							!sugeridos.length &&
+							!categoriasSugeridas.length
+								? 'Sin sugerencias. Probá con la marca o el modelo.'
+								: undefined
+					},
+					...(catalogo.caido ? [] : categoriasSugeridas).map((c) => ({
+						value: `/buscar?cat=${c.slug}`,
+						label: c.nombre,
+						icon: c.icono,
+						group: 'Categorías'
+					})),
+					...(catalogo.caido ? [] : sugeridos).map((p) => ({
+						value: `/p/${p.slug}`,
+						label: p.titulo,
+						description: marcaYModelo(p),
+						meta: formatPrecio(p.precio),
+						group: 'Productos'
+					}))
+				]
+	);
 
-	function enviar(e: SubmitEvent) {
-		e.preventDefault();
-		foco = false;
-		goto(`/buscar?q=${encodeURIComponent(consulta.trim())}`);
+	function ir(valor: string) {
+		// Al salir del campo el Combobox también confirma (si lo escrito es igual a una opción):
+		// irse a otro lado no es elegir.
+		const eligio = document.hasFocus() && document.activeElement === campo;
+		const buscado = valor === urlBusqueda(consulta) ? consulta.trim() : '';
+		// En el campo queda lo buscado, no el nombre de la opción elegida.
+		elegido = buscado;
+		if (!valor) consulta = '';
+		else if (eligio) goto(valor);
 	}
-	// El blur llega antes que el clic en una sugerencia: se cierra recién después.
-	const cerrarLuego = () => setTimeout(() => (foco = false), 150);
 </script>
 
 <header class="hl-encabezado">
@@ -95,55 +135,22 @@
 			<span class="ts type-heading-16 hl-marca-texto">Herramientas Litoral</span>
 		</a>
 
-		<form class="hl-buscador" role="search" onsubmit={enviar}>
-			<Input
-				type="search"
+		<div class="hl-buscador" role="search">
+			<Combobox
 				size="lg"
-				ariaLabel="Buscar productos"
+				clearable
+				aria-label="Buscar productos"
 				placeholder="Buscá por producto, marca o modelo"
-				bind:value={consulta}
-				onfocus={() => (foco = true)}
-				onblur={cerrarLuego}
-				autocomplete="off"
+				emptyText="Escribí un producto, una marca o un modelo."
+				bind:ref={campo}
+				options={opciones}
+				onsearch={(t) => (consulta = t)}
+				bind:value={elegido}
+				onchange={ir}
 			>
 				{#snippet prefix()}<Icon name="search" size={18} />{/snippet}
-			</Input>
-			{#if abierto}
-				<div class="hl-sugerencias">
-					{#each categoriasSugeridas as c (c.slug)}
-						<a href={`/buscar?cat=${c.slug}`} class="hl-sugerencia">
-							<Icon name={c.icono} size={18} />
-							<span class="ts type-copy-14">En <strong>{c.nombre}</strong></span>
-						</a>
-					{/each}
-					{#each sugeridos as p (p.slug)}
-						<a href={`/p/${p.slug}`} class="hl-sugerencia">
-							<img src={imagenes(p)[0]} alt="" width="40" height="40" />
-							<span class="ts flex flex-col min-w-0 flex-1">
-								<span class="ts type-copy-14 truncate">{p.titulo}</span>
-								<span class="ts type-label-12 color-subtle">{marcaYModelo(p)}</span>
-							</span>
-							<span class="ts type-label-14-strong">{formatPrecio(p.precio)}</span>
-						</a>
-					{:else}
-						{#if categoriasSugeridas.length === 0}
-							<p class="ts type-copy-14 color-subtle p-half">
-								No encontramos «{consulta.trim()}». Probá con la marca o el modelo.
-							</p>
-						{/if}
-					{/each}
-					{#if sugeridos.length > 0}
-						<a
-							href={`/buscar?q=${encodeURIComponent(consulta.trim())}`}
-							class="hl-sugerencia hl-todos"
-						>
-							<span class="ts type-label-14">Ver todos los resultados</span>
-							<Icon name="arrow-right" size={16} />
-						</a>
-					{/if}
-				</div>
-			{/if}
-		</form>
+			</Combobox>
+		</div>
 
 		<div class="hl-acciones">
 			<Button
@@ -280,40 +287,11 @@
 		width: 100%;
 		justify-self: center;
 	}
-	.hl-sugerencias {
-		position: absolute;
-		top: calc(100% + 6px);
-		left: 0;
-		right: 0;
-		display: flex;
-		flex-direction: column;
-		padding: var(--ts-space-quarter);
-		background: var(--color-background-100);
-		border: 1px solid var(--color-gray-200);
-		border-radius: var(--ts-radius-xl);
-		box-shadow: var(--ts-shadow-lg);
-	}
-	.hl-sugerencia {
-		display: flex;
-		align-items: center;
-		gap: var(--ts-space-half);
-		padding: var(--ts-space-half);
-		border-radius: var(--ts-radius-lg);
-		color: inherit;
-		text-decoration: none;
-	}
-	.hl-sugerencia:hover,
-	.hl-sugerencia:focus-visible {
-		background: var(--color-gray-100);
-	}
-	.hl-sugerencia img {
-		border-radius: var(--ts-radius-md);
-		flex: none;
-	}
-	.hl-todos {
-		justify-content: space-between;
-		border-top: 1px solid var(--color-gray-200);
-		border-radius: 0 0 var(--ts-radius-lg) var(--ts-radius-lg);
+	/* En el celular el DS recorta el dato de la derecha («$ 84.99…»): un precio va siempre entero y
+	   lo que se acorta es el nombre. */
+	.hl-buscador :global([data-select-option-meta]) {
+		flex-shrink: 0;
+		max-width: none;
 	}
 	.hl-menu {
 		display: none;
