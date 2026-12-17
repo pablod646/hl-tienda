@@ -9,8 +9,9 @@
 // allá, se copia acá.
 
 /** Dónde puede ir el ambilight. */
-export type LugarAmbilight = 'tarjetas_producto' | 'galeria' | 'tarjetas_categoria';
+export type LugarAmbilight = 'portada' | 'tarjetas_producto' | 'galeria' | 'tarjetas_categoria';
 export const LUGARES_AMBILIGHT: LugarAmbilight[] = [
+	'portada',
 	'tarjetas_producto',
 	'galeria',
 	'tarjetas_categoria'
@@ -48,7 +49,12 @@ export const PASA_SOLO_MAX = 60;
 
 /** Lo de antes de esta configuración: el sitio se ve igual. */
 export const APARIENCIA_DE_ANTES: Apariencia = {
-	ambilight: { tarjetas_producto: true, galeria: true, tarjetas_categoria: false },
+	ambilight: {
+		portada: false,
+		tarjetas_producto: true,
+		galeria: true,
+		tarjetas_categoria: false
+	},
 	carruseles: {
 		producto: { indicador: 'puntos', vuelta: true, pasa_solo: 0 },
 		categorias: { indicador: 'ninguno', vuelta: false, pasa_solo: 0 },

@@ -9,9 +9,9 @@ export type SlidePortada = {
 	titulo: string;
 	bajada: string;
 	boton: string;
-	/** A dónde lleva (`/p/…`, `/buscar?…` o una dirección de afuera); null = a ningún lado. */
+	/** A dónde lleva (`/p/…`, `/buscar?…` o una dirección de afuera), siempre en la misma
+	 *  pestaña (pedido del user, 2026-12-17); null = a ningún lado. */
 	enlace: string | null;
-	externo: boolean;
 	dispositivo: 'todos' | 'escritorio' | 'celular';
 };
 
