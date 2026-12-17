@@ -56,17 +56,20 @@ class Catalogo {
 		for (const p of this.visibles) m.set(p.categoria, (m.get(p.categoria) ?? 0) + 1);
 		return m;
 	});
+	/** Cuántos productos que se listan hay en cada subcategoría, por `categoría/sub`. */
+	cuantosPorSub = $derived.by(() => {
+		const m = new Map<string, number>();
+		for (const p of this.visibles)
+			if (p.sub) m.set(`${p.categoria}/${p.sub}`, (m.get(`${p.categoria}/${p.sub}`) ?? 0) + 1);
+		return m;
+	});
 	/**
 	 * Las categorías que se muestran: sólo las que tienen algo para comprar (una vacía llevaría a
-	 * una búsqueda sin resultados), de la que más productos tiene a la que menos; a igual
-	 * cantidad, en el orden de HL.
+	 * una búsqueda sin resultados), en el orden que se les dio en HL. Por cantidad, la barra
+	 * cambiaba de lugar cada vez que se publicaba algo.
 	 */
 	categoriasVisibles = $derived(
-		this.categorias
-			.map((c, i) => ({ c, i, n: this.cuantosPorCategoria.get(c.slug) ?? 0 }))
-			.filter((x) => x.n > 0)
-			.sort((a, b) => b.n - a.n || a.i - b.i)
-			.map((x) => x.c)
+		this.categorias.filter((c) => (this.cuantosPorCategoria.get(c.slug) ?? 0) > 0)
 	);
 	/** La foto de cada categoría: la principal de su producto publicado más nuevo. */
 	fotoDeCategoria = $derived.by(() => {

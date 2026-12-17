@@ -70,7 +70,7 @@ export type Producto = {
 export type Categoria = {
 	slug: string;
 	nombre: string;
-	/** Ícono de Lucide (uno de los que declara el layout). */
+	/** Ícono de Lucide (declarado en los comentarios @taisho-icons de donde se dibuja). */
 	icono: string;
 	subs: { slug: string; nombre: string }[];
 };
@@ -78,14 +78,19 @@ export type Categoria = {
 /** El ícono de una categoría según su nombre: las de la base no traen uno. */
 export function iconoDeCategoria(nombre: string): string {
 	const n = nombre.toLowerCase();
+	// Antes que «eléctric»: «Obra, Pintura y Electricidad» no es de herramientas eléctricas.
+	if (/obra|pintur|construcci/.test(n)) return 'paint-roller';
+	if (/hogar|oficina|bazar/.test(n)) return 'house';
+	if (/veh[ií]cul|taller|auto/.test(n)) return 'car';
+	if (/jard[ií]n|camping/.test(n)) return 'sprout';
 	if (/el[eé]ctric/.test(n)) return 'drill';
 	if (/manual/.test(n)) return 'hammer';
 	if (/medici|tester/.test(n)) return 'ruler';
-	if (/jard[ií]n|limpieza|riego/.test(n)) return 'droplets';
+	if (/limpieza|riego/.test(n)) return 'droplets';
 	if (/seguridad|protecci/.test(n)) return 'shield-check';
-	if (/caja|organizador|bolso/.test(n)) return 'briefcase-business';
+	if (/caja|organiza|bolso/.test(n)) return 'briefcase-business';
 	if (/accesorio|repuesto/.test(n)) return 'wrench';
-	if (/neum[aá]tic|compresor|taller|industrial/.test(n)) return 'gauge';
+	if (/neum[aá]tic|compresor|industrial/.test(n)) return 'gauge';
 	return 'package';
 }
 

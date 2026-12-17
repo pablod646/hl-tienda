@@ -7,13 +7,39 @@
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
 	import { buscar, marcaYModelo } from '$lib/sku';
+	import MenuCategorias from './MenuCategorias.svelte';
 
-	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package
+	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout
 
 	let consulta = $state(page.url.searchParams.get('q') ?? '');
 	let foco = $state(false);
 	// Celular: las categorías se abren en un panel lateral.
 	let menuAbierto = $state(false);
+	// Segundo nivel del panel del celular: la categoría que se abrió (sus subcategorías).
+	let nivel2 = $state<string | null>(null);
+	let categoriaNivel2 = $derived(catalogo.categoriasVisibles.find((c) => c.slug === nivel2));
+	let subsNivel2 = $derived(
+		(categoriaNivel2?.subs ?? [])
+			.map((s) => ({ ...s, n: catalogo.cuantosPorSub.get(`${nivel2}/${s.slug}`) ?? 0 }))
+			.filter((s) => s.n > 0)
+	);
+	let listaMenu = $state<HTMLElement>();
+	function entrar(slug: string) {
+		nivel2 = slug;
+		queueMicrotask(() => listaMenu?.querySelector<HTMLElement>('a, button')?.focus());
+	}
+	function volver() {
+		const de = nivel2;
+		nivel2 = null;
+		queueMicrotask(() =>
+			listaMenu?.querySelector<HTMLElement>(`[data-categoria="${de}"]`)?.focus()
+		);
+	}
+	const cerrarMenu = () => (menuAbierto = false);
+	// Cada vez que se abre, arranca en el primer nivel.
+	$effect(() => {
+		if (!menuAbierto) nivel2 = null;
+	});
 	let oscuro = $state(false);
 
 	$effect(() => {
@@ -145,79 +171,82 @@
 		</div>
 	</div>
 
-	<nav class="hl-categorias" aria-label="Categorías">
-		{#each catalogo.categoriasVisibles as c (c.slug)}
-			<a
-				href={`/buscar?cat=${c.slug}`}
-				class="hl-categoria"
-				aria-current={page.url.searchParams.get('cat') === c.slug ? 'page' : undefined}
-			>
-				{c.nombre}
-			</a>
-		{/each}
-		<a
-			href="/categorias"
-			class="hl-categoria"
-			aria-current={page.url.pathname === '/categorias' ? 'page' : undefined}
-		>
-			Más categorías
-		</a>
-		{#if catalogo.hayOfertas}
-			<a href="/buscar?ofertas=1" class="hl-categoria hl-destacada">Ofertas</a>
-		{/if}
-		{#if catalogo.hayOutlet}
-			<a href="/buscar?outlet=1" class="hl-categoria hl-destacada">Outlet</a>
-		{/if}
-	</nav>
+	<div class="hl-solo-escritorio"><MenuCategorias /></div>
 </header>
 
-<Drawer bind:open={menuAbierto} side="left" size="sm" title="Categorías">
-	<nav class="hl-menu-lista" aria-label="Categorías">
-		{#each catalogo.categoriasVisibles as c (c.slug)}
-			<a
-				href={`/buscar?cat=${c.slug}`}
-				class="hl-menu-item"
-				aria-current={page.url.searchParams.get('cat') === c.slug ? 'page' : undefined}
-				onclick={() => (menuAbierto = false)}
-			>
-				<Icon name={c.icono} size={20} />
-				<span class="ts type-copy-16 flex-1">{c.nombre}</span>
+<Drawer
+	bind:open={menuAbierto}
+	side="left"
+	size="sm"
+	title={categoriaNivel2?.nombre ?? 'Categorías'}
+>
+	{#if categoriaNivel2}
+		<nav class="hl-menu-lista" aria-label={categoriaNivel2.nombre} bind:this={listaMenu}>
+			<div class="ts pb-half">
+				<Button variant="ghost" size="sm" onclick={volver}>
+					{#snippet prefix()}<Icon name="arrow-left" size={16} />{/snippet}
+					Categorías
+				</Button>
+			</div>
+			<a href={`/buscar?cat=${categoriaNivel2.slug}`} class="hl-menu-item" onclick={cerrarMenu}>
+				<span class="ts type-label-16 flex-1">Ver todo</span>
+				<span class="ts type-copy-14 color-gray-900 tabular-nums">
+					{catalogo.cuantosPorCategoria.get(categoriaNivel2.slug) ?? 0}
+				</span>
 				<Icon name="chevron-right" size={16} />
 			</a>
-		{/each}
-		{#if catalogo.hayOfertas}
-			<a
-				href="/buscar?ofertas=1"
-				class="hl-menu-item hl-destacada"
-				onclick={() => (menuAbierto = false)}
-			>
-				<Icon name="percent" size={20} />
-				<span class="ts type-copy-16 flex-1">Ofertas</span>
+			{#each subsNivel2 as s (s.slug)}
+				<a
+					href={`/buscar?cat=${categoriaNivel2.slug}&sub=${s.slug}`}
+					class="hl-menu-item"
+					aria-current={page.url.searchParams.get('sub') === s.slug ? 'page' : undefined}
+					onclick={cerrarMenu}
+				>
+					<span class="ts type-copy-16 flex-1">{s.nombre}</span>
+					<span class="ts type-copy-14 color-gray-900 tabular-nums">{s.n}</span>
+				</a>
+			{/each}
+		</nav>
+	{:else}
+		<nav class="hl-menu-lista" aria-label="Categorías" bind:this={listaMenu}>
+			{#if catalogo.hayOfertas}
+				<a href="/buscar?ofertas=1" class="hl-menu-item hl-destacada" onclick={cerrarMenu}>
+					<Icon name="percent" size={20} />
+					<span class="ts type-copy-16 flex-1">Ofertas</span>
+					<Icon name="chevron-right" size={16} />
+				</a>
+			{/if}
+			{#if catalogo.hayOutlet}
+				<a href="/buscar?outlet=1" class="hl-menu-item hl-destacada" onclick={cerrarMenu}>
+					<Icon name="tag" size={20} />
+					<span class="ts type-copy-16 flex-1">Outlet</span>
+					<Icon name="chevron-right" size={16} />
+				</a>
+			{/if}
+			{#each catalogo.categoriasVisibles as c (c.slug)}
+				<button
+					type="button"
+					class="hl-menu-item"
+					data-categoria={c.slug}
+					onclick={() => entrar(c.slug)}
+				>
+					<Icon name={c.icono} size={20} />
+					<span class="ts type-copy-16 flex-1">{c.nombre}</span>
+					<Icon name="chevron-right" size={16} />
+				</button>
+			{/each}
+			<a href="/buscar" class="hl-menu-item" onclick={cerrarMenu}>
+				<Icon name="layout-grid" size={20} />
+				<span class="ts type-copy-16 flex-1">Todos los productos</span>
 				<Icon name="chevron-right" size={16} />
 			</a>
-		{/if}
-		{#if catalogo.hayOutlet}
-			<a
-				href="/buscar?outlet=1"
-				class="hl-menu-item hl-destacada"
-				onclick={() => (menuAbierto = false)}
-			>
-				<Icon name="tag" size={20} />
-				<span class="ts type-copy-16 flex-1">Outlet</span>
+			<a href="/categorias" class="hl-menu-item" onclick={cerrarMenu}>
+				<Icon name="list-tree" size={20} />
+				<span class="ts type-copy-16 flex-1">Ver todas las categorías</span>
 				<Icon name="chevron-right" size={16} />
 			</a>
-		{/if}
-		<a href="/categorias" class="hl-menu-item" onclick={() => (menuAbierto = false)}>
-			<Icon name="list-tree" size={20} />
-			<span class="ts type-copy-16 flex-1">Todas las categorías</span>
-			<Icon name="chevron-right" size={16} />
-		</a>
-		<a href="/buscar" class="hl-menu-item" onclick={() => (menuAbierto = false)}>
-			<Icon name="layout-grid" size={20} />
-			<span class="ts type-copy-16 flex-1">Todos los productos</span>
-			<Icon name="chevron-right" size={16} />
-		</a>
-	</nav>
+		</nav>
+	{/if}
 </Drawer>
 
 <style>
@@ -294,12 +323,18 @@
 		flex-direction: column;
 	}
 	.hl-menu-item {
+		width: 100%;
+		background: none;
+		border: 0;
+		border-bottom: 1px solid var(--color-gray-200);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
 		display: flex;
 		align-items: center;
 		gap: var(--ts-space-half);
 		min-height: 52px;
 		padding: 0 var(--ts-space-half);
-		border-bottom: 1px solid var(--color-gray-200);
 		color: inherit;
 		text-decoration: none;
 	}
@@ -310,30 +345,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--ts-space-quarter);
-	}
-	.hl-categorias {
-		display: flex;
-		gap: var(--ts-space-quarter);
-		max-width: 1280px;
-		margin: 0 auto;
-		padding: 0 var(--ts-space-base) var(--ts-space-half);
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-	.hl-categoria {
-		flex: none;
-		padding: 6px 12px;
-		border-radius: 999px;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--color-gray-900);
-		text-decoration: none;
-		white-space: nowrap;
-	}
-	.hl-categoria:hover,
-	.hl-categoria[aria-current='page'] {
-		background: var(--color-gray-100);
-		color: var(--color-gray-1000);
 	}
 	.hl-destacada {
 		color: var(--color-danger-900);
@@ -347,8 +358,8 @@
 		.hl-menu {
 			display: block;
 		}
-		/* La tira de categorías se cortaba contra el borde: en el celular van en el panel. */
-		.hl-categorias {
+		/* En el celular las categorías van en el panel lateral. */
+		.hl-solo-escritorio {
 			display: none;
 		}
 		.hl-buscador {

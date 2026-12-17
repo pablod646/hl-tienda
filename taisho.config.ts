@@ -25,7 +25,11 @@ const config: TaishoConfig = {
 	content: ['src/**/*.{svelte,ts,js,css,html}'],
 	extend: {
 		// La portada del inicio: el texto un poco más ancho que los beneficios.
-		gridCols: { portada: 'minmax(0, 1.25fr) minmax(0, 1fr)' }
+		gridCols: {
+			portada: 'minmax(0, 1.25fr) minmax(0, 1fr)',
+			// El panel «Más categorías»: la lista de categorías y sus subcategorías.
+			menu: '280px minmax(0, 1fr)'
+		}
 	},
 	safelist: []
 };
