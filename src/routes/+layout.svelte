@@ -2,7 +2,7 @@
 	import '../app.css';
 	import { afterNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Icon, Toaster } from '@taishods/ui';
+	import { Icon, Separator, Toaster } from '@taishods/ui';
 	import Encabezado from '$lib/components/Encabezado.svelte';
 	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
 	import PantallaError from '$lib/components/PantallaError.svelte';
@@ -156,6 +156,13 @@
 				</span>
 			</div>
 		</div>
+		<div class="hl-pie-creditos">
+			<Separator />
+			<p class="ts type-copy-12 color-subtle">
+				Creado por <a href="https://taisho.design" target="_blank" rel="noopener">taisho.design</a> con
+				TaishoDS
+			</p>
+		</div>
 	</footer>
 </div>
 
@@ -193,6 +200,14 @@
 		max-width: 1280px;
 		margin: 0 auto;
 		padding: var(--ts-space-double) var(--ts-space-base);
+	}
+	.hl-pie-creditos {
+		display: flex;
+		flex-direction: column;
+		gap: var(--ts-space-base);
+		max-width: 1280px;
+		margin: 0 auto;
+		padding: 0 var(--ts-space-base) var(--ts-space-base);
 	}
 	.hl-pie a {
 		text-decoration: none;
