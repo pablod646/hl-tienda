@@ -71,6 +71,8 @@ export type DeHl = {
 	apariencia: Apariencia;
 	/** Si se pueden crear cuentas y entrar (HL tiene que poder mandar mails). */
 	cuentas: boolean;
+	/** Si HL ya guarda direcciones y toma la factura con CUIT (si no, el pago no los ofrece). */
+	datosCuenta: boolean;
 };
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 // La última apariencia que mandó HL: si un día no contesta, el sitio no cambia de aspecto.
@@ -100,7 +102,7 @@ export async function datosDeHl(): Promise<DeHl> {
 		envios?: Partial<Envios>;
 		cuotas?: unknown;
 		apariencia?: unknown;
-		cuentas?: { disponible?: unknown };
+		cuentas?: { disponible?: unknown; datos?: unknown };
 	}>('/api/tienda/pedidos');
 	const e = r.status === 200 ? r.cuerpo?.envios : null;
 	const envios: Envios = e
@@ -122,7 +124,8 @@ export async function datosDeHl(): Promise<DeHl> {
 			: (ultimaApariencia ?? leerApariencia(null));
 	// Un HL anterior no lo manda: sin cuentas.
 	const cuentas = r.status === 200 && r.cuerpo?.cuentas?.disponible === true;
-	const valor = { envios, cuotas, apariencia, cuentas };
+	const datosCuenta = r.status === 200 && r.cuerpo?.cuentas?.datos === true;
+	const valor = { envios, cuotas, apariencia, cuentas, datosCuenta };
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
 	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };
 	return valor;

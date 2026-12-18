@@ -1,12 +1,15 @@
 <script lang="ts">
 	import OfertaTerminada from '$lib/components/OfertaTerminada.svelte';
-	// Compra en una sola página, por pasos: datos → entrega → pago. Se compra como invitado; el
-	// resumen queda siempre a la vista. Al confirmar, el pedido lo crea HL (que vuelve a calcular
+	// Compra en una sola página, por pasos: datos → entrega → pago. Se compra como invitado o con
+	// la sesión iniciada (precompleta datos, facturación y direcciones guardadas, y el mail es el de
+	// la cuenta); el resumen queda siempre a la vista. Al confirmar, el pedido lo crea HL (que vuelve a calcular
 	// los precios y reserva el stock) y se sigue en Mercado Pago o en la página del pedido.
 	import { goto, invalidateAll } from '$app/navigation';
 	import {
+		Badge,
 		Button,
 		Card,
+		Checkbox,
 		EmptyState,
 		Icon,
 		Input,
@@ -14,6 +17,7 @@
 		RadioGroup,
 		Radio,
 		Select,
+		Separator,
 		Stepper
 	} from '@taishods/ui';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
@@ -28,6 +32,19 @@
 		type Sucursal
 	} from '$lib/envio.svelte';
 	import { conTransferencia, formatPrecio, totalEnCuotas } from '$lib/precio';
+	import CamposDireccion from '$lib/components/CamposDireccion.svelte';
+	import CamposFacturacion from '$lib/components/CamposFacturacion.svelte';
+	import {
+		DIRECCION_VACIA,
+		direccionDeHl,
+		erroresDeDireccion,
+		erroresDeFacturacion,
+		lineaCalle,
+		lineaLocalidad,
+		MAX_DIRECCIONES,
+		type Direccion,
+		type Facturacion
+	} from '$lib/cuentaDatos';
 
 	let { data } = $props();
 
@@ -38,11 +55,30 @@
 	];
 	let paso = $state(0);
 
-	let email = $state('');
-	let nombre = $state('');
-	let telefono = $state('');
-	let documento = $state('');
+	// Con la sesión iniciada, los datos de la cuenta (se pueden cambiar para este pedido; el mail no).
+	// svelte-ignore state_referenced_locally
+	const cuenta = data.cuenta;
+	let email = $state(cuenta?.cliente.email ?? '');
+	let nombre = $state(cuenta?.cliente.nombre ?? '');
+	let telefono = $state(cuenta?.cliente.telefono ?? '');
+	let documento = $state(cuenta?.cliente.documento ?? '');
 	let intento = $state(false);
+
+	// Factura: consumidor final o con CUIT. Arranca con CUIT si la cuenta tiene los datos guardados.
+	let factura = $state<'consumidor_final' | 'cuit'>(
+		cuenta?.facturacion ? 'cuit' : 'consumidor_final'
+	);
+	let facturacion = $state<Facturacion>(
+		cuenta?.facturacion ? { ...cuenta.facturacion } : { razon_social: '', cuit: '', iva: '' }
+	);
+	let recordarFacturacion = $state(true);
+	// Al elegir «con CUIT», si el documento ya es un CUIT se usa ése.
+	$effect(() => {
+		if (factura !== 'cuit' || facturacion.cuit) return;
+		const doc = documento.replace(/\D/g, '');
+		if (doc.length === 11) facturacion.cuit = doc;
+	});
+	let erroresFactura = $derived(factura === 'cuit' ? erroresDeFacturacion(facturacion) : {});
 
 	// Cómo lo recibe. El envío lo cotiza HL con el transportista; sin envíos (HL no tiene uno
 	// conectado) sólo se retira en el local. Con Zipnova, los puntos de retiro vienen con la
@@ -70,14 +106,38 @@
 		}
 	];
 	let formas = $derived(FORMAS.filter((f) => catalogo.entregas[f.value]));
-	let entrega = $state<Entrega>('retiro');
+	// Con una dirección guardada arranca a domicilio; si no, como recibió el último pedido.
+	let entrega = $state<Entrega>(
+		cuenta?.direcciones.length
+			? 'domicilio'
+			: cuenta?.ultima_entrega === 'sucursal' || cuenta?.ultima_entrega === 'domicilio'
+				? cuenta.ultima_entrega
+				: 'retiro'
+	);
 	$effect(() => {
 		if (formas.length && !formas.some((f) => f.value === entrega)) entrega = formas[0].value;
 	});
-	let dom = $state({ calle: '', numero: '', piso: '', localidad: '', provincia: '', cp: '' });
-	let cpSucursal = $state('');
-	let provinciaSucursal = $state('');
-	let localidadSucursal = $state('');
+	// Direcciones guardadas (con la sesión): se elige una u «otra», que se puede guardar.
+	const guardadas = cuenta?.direcciones ?? [];
+	const A_LA_VISTA_DIR = 3;
+	let verTodasDir = $state(false);
+	let direccionId = $state(guardadas[0]?.id ?? 'otra');
+	let direccionesVisibles = $derived.by(() => {
+		const i = guardadas.findIndex((d) => d.id === direccionId);
+		return verTodasDir || i >= A_LA_VISTA_DIR ? guardadas : guardadas.slice(0, A_LA_VISTA_DIR);
+	});
+	let otra = $state<Direccion>({ ...DIRECCION_VACIA });
+	let dom = $derived<Direccion>(
+		direccionId === 'otra'
+			? otra
+			: direccionDeHl(guardadas.find((d) => d.id === direccionId) ?? otra)
+	);
+	let guardarDireccion = $state(true);
+	let puedeGuardar = $derived(!!cuenta && guardadas.length < MAX_DIRECCIONES);
+	// La sucursal del correo no se guarda: se arranca con el código postal de la principal.
+	let cpSucursal = $state(guardadas[0]?.cp ?? '');
+	let provinciaSucursal = $state(guardadas[0]?.provincia ?? '');
+	let localidadSucursal = $state(guardadas[0]?.localidad ?? '');
 	let conPuntos = $derived(catalogo.puntosEnvio === 'cotizacion');
 	let sucursales = $state<Sucursal[] | null>(null);
 	let sucursalId = $state('');
@@ -156,13 +216,7 @@
 	let puntoElegido = $derived(cot.puntos?.find((x) => x.id === sucursalId) ?? null);
 	let costoEnvio = $derived(entrega === 'retiro' ? 0 : (cot.costo ?? 0));
 
-	let erroresDom = $derived({
-		calle: dom.calle.trim().length >= 2 ? '' : 'Escribí la calle.',
-		numero: dom.numero.trim() ? '' : 'Escribí la altura (o S/N).',
-		localidad: dom.localidad.trim().length >= 2 ? '' : 'Escribí la localidad.',
-		provincia: dom.provincia ? '' : 'Elegí la provincia.',
-		cp: cpOk(dom.cp) ? '' : 'Escribí el código postal (4 números).'
-	});
+	let erroresDom = $derived(erroresDeDireccion(dom));
 	let entregaOk = $derived(
 		entrega === 'retiro'
 			? true
@@ -222,7 +276,11 @@
 	});
 	let pasoOk = $derived(
 		paso === 0
-			? !errores.email && !errores.nombre && !errores.telefono && !errores.documento
+			? !errores.email &&
+					!errores.nombre &&
+					!errores.telefono &&
+					!errores.documento &&
+					Object.keys(erroresFactura).length === 0
 			: paso === 1
 				? entregaOk
 				: true
@@ -230,7 +288,12 @@
 	const ver = (e: string) => (intento ? e : '');
 
 	let enviando = $state(false);
-	let aviso = $state<{ titulo: string; texto: string; carrito?: boolean } | null>(null);
+	let aviso = $state<{
+		titulo: string;
+		texto: string;
+		carrito?: boolean;
+		ingresar?: boolean;
+	} | null>(null);
 	// Si una oferta terminó mientras se compraba, no se confirma hasta que la persona vio el aviso.
 	let subidasVistas = $state(0);
 	let faltaVerSubida = $derived(carrito.subieron.length > subidasVistas);
@@ -266,7 +329,22 @@
 								: null,
 					total,
 					cuotas: opcionCuotas ? opcionCuotas.cuotas : 1,
-					anterior
+					anterior,
+					...(factura === 'cuit' ? { facturacion } : {}),
+					...(cuenta
+						? {
+								con_cuenta: true,
+								guardar_facturacion: factura === 'cuit' && recordarFacturacion,
+								guardar_direccion:
+									entrega === 'domicilio' &&
+									direccionId === 'otra' &&
+									puedeGuardar &&
+									guardarDireccion,
+								...(entrega === 'domicilio' && direccionId !== 'otra'
+									? { direccion_id: direccionId }
+									: {})
+							}
+						: {})
 				})
 			});
 			const r = await res.json().catch(() => null);
@@ -313,6 +391,13 @@
 				paso = 0;
 				intento = true;
 				aviso = { titulo: 'Revisá tus datos', texto: Object.values(r.errores).join(' ') };
+			} else if (r?.motivo === 'sesion') {
+				aviso = {
+					titulo: 'Se cerró tu sesión',
+					texto:
+						'Ingresá de nuevo para comprar con tu cuenta: tu carrito te espera. No se cobró nada.',
+					ingresar: true
+				};
 			} else {
 				aviso = {
 					titulo: 'No pudimos tomar el pedido',
@@ -374,14 +459,34 @@
 									</p>
 								{/if}
 							</div>
-							<Input
-								label="Mail"
-								type="email"
-								autocomplete="email"
-								required
-								bind:value={email}
-								error={ver(errores.email)}
-							/>
+							{#if data.sesionVencida}
+								<Note variant="info">
+									Se cerró tu sesión. Podés comprar igual o
+									<a href="/cuenta/ingresar?volver=%2Fpago">ingresar de nuevo</a>.
+								</Note>
+							{:else if data.sinCuenta}
+								<Note variant="info">
+									No pudimos traer tus datos guardados: completalos para este pedido.
+								</Note>
+							{/if}
+							{#if cuenta}
+								<Input
+									label="Mail"
+									type="email"
+									readonly
+									value={email}
+									hint="Es el de tu cuenta: ahí te escribimos y el pedido queda en Mis pedidos."
+								/>
+							{:else}
+								<Input
+									label="Mail"
+									type="email"
+									autocomplete="email"
+									required
+									bind:value={email}
+									error={ver(errores.email)}
+								/>
+							{/if}
 							<div class="hl-dos">
 								<Input
 									label="Nombre y apellido"
@@ -405,8 +510,32 @@
 								required
 								bind:value={documento}
 								error={ver(errores.documento)}
-								hint="Lo pedimos para la factura y para entregarte el pedido."
+								hint="Lo pedimos para entregarte el pedido."
 							/>
+							{#if data.datosCuenta}
+								<Separator />
+								<RadioGroup bind:value={factura} label="¿Qué factura necesitás?">
+									<Radio
+										value="consumidor_final"
+										label="Consumidor final"
+										description="A tu nombre, sin datos fiscales."
+									/>
+									<Radio
+										value="cuit"
+										label="Factura con CUIT"
+										description="Para tu empresa o tu actividad: razón social, CUIT y condición frente al IVA."
+									/>
+								</RadioGroup>
+								{#if factura === 'cuit'}
+									<CamposFacturacion bind:facturacion errores={intento ? erroresFactura : {}} />
+									{#if cuenta}
+										<Checkbox
+											label="Guardar estos datos en mi cuenta"
+											bind:checked={recordarFacturacion}
+										/>
+									{/if}
+								{/if}
+							{/if}
 						</div>
 					</Card>
 				{:else if paso === 1}
@@ -430,55 +559,69 @@
 							{/if}
 							{#if entrega !== 'retiro'}
 								{#if entrega === 'domicilio'}
-									<div class="hl-dos">
-										<Input
-											label="Calle"
-											autocomplete="address-line1"
-											required
-											bind:value={dom.calle}
-											error={ver(erroresDom.calle)}
+									{#if guardadas.length > 0}
+										<RadioGroup bind:value={direccionId} label="¿A qué dirección?">
+											{#each direccionesVisibles as d (d.id)}
+												<Radio
+													value={d.id}
+													label={d.alias || lineaCalle({ ...d, piso: d.piso ?? '' })}
+													description={[
+														d.alias ? lineaCalle({ ...d, piso: d.piso ?? '' }) : '',
+														lineaLocalidad(d),
+														d.recibe_nombre ? `Recibe ${d.recibe_nombre}` : ''
+													]
+														.filter(Boolean)
+														.join(' · ')}
+												>
+													{#snippet suffix()}
+														{#if d.principal}<Badge size="sm" variant="brand">Principal</Badge>{/if}
+													{/snippet}
+												</Radio>
+											{/each}
+											<Radio value="otra" label="Otra dirección" />
+										</RadioGroup>
+										{#if guardadas.length > direccionesVisibles.length}
+											<div>
+												<Button variant="ghost" size="sm" onclick={() => (verTodasDir = true)}>
+													Ver {guardadas.length - direccionesVisibles.length === 1
+														? '1 dirección más'
+														: `las ${guardadas.length - direccionesVisibles.length} direcciones más`}
+												</Button>
+											</div>
+										{/if}
+									{/if}
+									{#if direccionId === 'otra'}
+										<CamposDireccion
+											bind:direccion={otra}
+											errores={intento ? erroresDom : {}}
+											conAlias={false}
 										/>
-										<Input
-											label="Altura"
-											required
-											bind:value={dom.numero}
-											error={ver(erroresDom.numero)}
-										/>
-									</div>
-									<Input
-										label="Piso y departamento"
-										autocomplete="address-line2"
-										bind:value={dom.piso}
-										hint="Si no tiene, dejalo vacío."
-									/>
-									<div class="hl-dos">
-										<Input
-											label="Localidad"
-											autocomplete="address-level2"
-											required
-											bind:value={dom.localidad}
-											error={ver(erroresDom.localidad)}
-										/>
-										<Input
-											label="Código postal"
-											placeholder="Ej.: 3000"
-											inputmode="numeric"
-											autocomplete="postal-code"
-											maxlength={4}
-											required
-											bind:value={dom.cp}
-											error={ver(erroresDom.cp)}
-										/>
-									</div>
-									<Select
-										label="Provincia"
-										placeholder="Elegí la provincia"
-										searchable
-										required
-										options={PROVINCIAS.map((p) => ({ value: p, label: p }))}
-										bind:value={dom.provincia}
-										error={ver(erroresDom.provincia)}
-									/>
+										{#if cuenta}
+											{#if puedeGuardar}
+												<Checkbox
+													label="Guardar esta dirección en mi cuenta"
+													bind:checked={guardarDireccion}
+												/>
+												{#if guardarDireccion}
+													<Input
+														label="Nombre de la dirección (opcional)"
+														placeholder="Ej.: Casa, Taller"
+														maxlength={40}
+														bind:value={otra.alias}
+													/>
+												{/if}
+											{:else}
+												<p class="ts type-copy-14 color-subtle">
+													Ya tenés {MAX_DIRECCIONES} direcciones guardadas, así que esta no se guarda.
+												</p>
+											{/if}
+										{/if}
+									{:else if intento && Object.keys(erroresDom).length > 0}
+										<Note variant="warning">
+											Falta algún dato en esta dirección. Corregila en Mis direcciones o elegí «Otra
+											dirección».
+										</Note>
+									{/if}
 								{:else if entrega === 'sucursal' && conPuntos}
 									<div class="hl-dos">
 										<Input
@@ -702,6 +845,11 @@
 						{#snippet actions()}
 							{#if aviso?.carrito}
 								<Button variant="secondary" size="sm" href="/carrito">Ir al carrito</Button>
+							{/if}
+							{#if aviso?.ingresar}
+								<Button variant="secondary" size="sm" href="/cuenta/ingresar?volver=%2Fpago">
+									Ingresar
+								</Button>
 							{/if}
 						{/snippet}
 					</Note>
