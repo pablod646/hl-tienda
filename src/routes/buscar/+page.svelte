@@ -20,7 +20,8 @@
 		Slider,
 		Tag
 	} from '@taishods/ui';
-	import ProductoCard from '$lib/components/ProductoCard.svelte';
+	import ProductoCardDiferida from '$lib/components/ProductoCardDiferida.svelte';
+	import type { Snapshot } from './$types';
 	import { catalogo } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
 	import {
@@ -303,6 +304,44 @@
 		const cuantos = `${resultados.length} ${resultados.length === 1 ? 'producto' : 'productos'}`;
 		return `${titulo} en Herramientas Litoral: ${cuantos}${de.length ? ` de ${de.join(', ')}` : ''}. Envío a todo el país, retiro en el local y precio por cantidad.`;
 	});
+
+	// Los resultados se dibujan de a tandas: la primera la arma también el servidor, y las
+	// siguientes llegan solas al acercarse al final (o con «Ver más productos»). Cambiar un
+	// filtro, el orden o la búsqueda vuelve a la primera tanda. Cuántas se veían se guarda por
+	// filtro (`clave`), así que al volver de una ficha con Atrás se cae donde se estaba.
+	const TANDA = 12;
+	let tandas = $state({ clave: '', n: TANDA });
+	let clave = $derived(page.url.search);
+	let cuantas = $derived(tandas.clave === clave ? tandas.n : TANDA);
+	let mostrados = $derived(resultados.slice(0, cuantas));
+	let quedan = $derived(resultados.length - mostrados.length);
+	const verMas = () => (tandas = { clave, n: cuantas + TANDA });
+
+	export const snapshot: Snapshot<{ clave: string; n: number }> = {
+		capture: () => ({ clave, n: cuantas }),
+		restore: (v) => (tandas = v)
+	};
+
+	// Un marcador al pie de la grilla pide la tanda siguiente una pantalla antes de llegar.
+	// Recién desde que la persona baja la página: al abrirla, mientras la grilla todavía no tomó
+	// su alto, el pie puede quedar «cerca» y se pedirían tandas que nadie va a mirar.
+	let pie = $state<HTMLDivElement>();
+	let bajo = $state(false);
+	$effect(() => {
+		const alBajar = () => (bajo = true);
+		window.addEventListener('scroll', alBajar, { once: true, passive: true });
+		return () => window.removeEventListener('scroll', alBajar);
+	});
+	$effect(() => {
+		// Se vuelve a armar con cada tanda: si el pie sigue cerca, pide la siguiente.
+		void cuantas;
+		if (!bajo || !pie || typeof IntersectionObserver === 'undefined') return;
+		const io = new IntersectionObserver((e) => e[e.length - 1].isIntersecting && verMas(), {
+			rootMargin: '100% 0px'
+		});
+		io.observe(pie);
+		return () => io.disconnect();
+	});
 </script>
 
 <svelte:head>
@@ -531,10 +570,17 @@
 			{:else}
 				<!-- Columnas fijas: con auto-fit, un único resultado se estira a todo el ancho. -->
 				<CardGrid columns={{ base: 2, md: 3, lg: 4 }}>
-					{#each resultados as p (p.slug)}
-						<ProductoCard producto={p} />
+					{#each mostrados as p, i (p.slug)}
+						<ProductoCardDiferida producto={p} inmediata={i < TANDA} />
 					{/each}
 				</CardGrid>
+				{#if quedan > 0}
+					<div bind:this={pie} class="ts flex justify-center pt-section">
+						<Button variant="secondary" size="lg" onclick={verMas}>
+							Ver más productos ({quedan === 1 ? 'queda 1' : `quedan ${quedan}`})
+						</Button>
+					</div>
+				{/if}
 			{/if}
 		</div>
 	</div>

@@ -17,7 +17,7 @@
 	} from '@taishods/ui';
 	import { page } from '$app/state';
 	import { leerApariencia } from '$lib/apariencia';
-	import ProductoCard from '$lib/components/ProductoCard.svelte';
+	import ProductoCardDiferida from '$lib/components/ProductoCardDiferida.svelte';
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
 	import { movimientoReducido } from '$lib/movimiento.svelte';
@@ -258,7 +258,14 @@
 	</div>
 {/snippet}
 
-{#snippet tira(id: string, titulo: string, bajada: string, href: string, lista: Producto[])}
+{#snippet tira(
+	id: string,
+	titulo: string,
+	bajada: string,
+	href: string,
+	lista: Producto[],
+	primera = false
+)}
 	{#if lista.length > 0}
 		<section class="ts flex flex-col gap-base" aria-labelledby={id}>
 			{@render encabezado(id, titulo, bajada, href)}
@@ -266,7 +273,8 @@
 				{#each lista as p, i (p.slug)}
 					<!-- En el celular, cuatro por sección: el resto está a un «Ver todo». -->
 					<div class={['ts h-full', i >= 4 && 'max-md:hidden']}>
-						<ProductoCard producto={p} />
+						<!-- La primera tira se dibuja de entrada; las de abajo, al acercarse. -->
+						<ProductoCardDiferida producto={p} inmediata={primera} />
 					</div>
 				{/each}
 			</CardGrid>
@@ -349,7 +357,8 @@
 			'Ofertas',
 			'Precios rebajados por tiempo limitado.',
 			'/buscar?ofertas=1',
-			ofertas
+			ofertas,
+			true
 		)}
 
 		{#if catalogo.categoriasVisibles.length > 0}
@@ -463,7 +472,7 @@
 				</div>
 				<CardGrid columns={{ base: 2, md: 4 }}>
 					{#each vistosLista as p (p.slug)}
-						<ProductoCard producto={p} />
+						<ProductoCardDiferida producto={p} />
 					{/each}
 				</CardGrid>
 			</section>
