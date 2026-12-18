@@ -28,7 +28,9 @@ const config: TaishoConfig = {
 		gridCols: {
 			portada: 'minmax(0, 1.25fr) minmax(0, 1fr)',
 			// El panel «Más categorías»: la lista de categorías y sus subcategorías.
-			menu: '280px minmax(0, 1fr)'
+			menu: '280px minmax(0, 1fr)',
+			// El listado: el panel de filtros y los productos.
+			filtros: '256px minmax(0, 1fr)'
 		}
 	},
 	safelist: []
