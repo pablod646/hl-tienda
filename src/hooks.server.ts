@@ -1,5 +1,5 @@
 import type { Handle } from '@sveltejs/kit';
-import { esPedido, seIndexa } from '$lib/sitio';
+import { seIndexa, sinCatalogo } from '$lib/sitio';
 
 // Lo que no tiene que aparecer en Google lleva el encabezado «noindex»: todo el sitio mientras
 // no haya dominio definitivo (PUBLIC_SITIO_URL), y siempre el carrito, el pago, los pedidos y
@@ -10,7 +10,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// así Google vuelve más tarde en vez de tomar la página por buena (o los productos por
 	// borrados). La página de un pedido no necesita el catálogo y sigue igual; los datos que pide
 	// el navegador al navegar tampoco (los tiene que poder leer para mostrar el aviso).
-	if (event.locals.catalogoCaido && !event.isDataRequest && !esPedido(event.url.pathname)) {
+	if (event.locals.catalogoCaido && !event.isDataRequest && !sinCatalogo(event.url.pathname)) {
 		res = new Response(res.body, { status: 503, headers: res.headers });
 		res.headers.set('retry-after', '120');
 		res.headers.set('cache-control', 'no-store');

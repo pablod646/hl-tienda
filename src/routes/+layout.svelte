@@ -9,7 +9,7 @@
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
 	import { reloj } from '$lib/reloj.svelte';
-	import { esPedido, origenDe } from '$lib/sitio';
+	import { origenDe, sinCatalogo } from '$lib/sitio';
 
 	// @taisho-icons: cloud-off
 
@@ -49,7 +49,7 @@
 
 	// Sin catálogo (la base no contestó) cada página muestra el aviso en lugar de su contenido,
 	// salvo la de un pedido, que no lo necesita. «Ver mi pedido» sólo si hay uno en curso.
-	let caido = $derived(catalogo.caido && !esPedido(page.url.pathname));
+	let caido = $derived(catalogo.caido && !sinCatalogo(page.url.pathname));
 	let pedidoEnCurso = $state<string | null>(null);
 	$effect(() => {
 		if (!caido) return;
@@ -140,6 +140,8 @@
 				<span class="ts type-copy-14 color-subtle">Envíos y retiro en el local</span>
 				<span class="ts type-copy-14 color-subtle">Cambios y devoluciones</span>
 				<span class="ts type-copy-14 color-subtle">Garantía</span>
+				<a class="ts type-copy-14 color-subtle" href="/terminos">Términos y condiciones</a>
+				<a class="ts type-copy-14 color-subtle" href="/privacidad">Política de privacidad</a>
 			</div>
 			<div class="ts flex flex-col gap-half">
 				<p class="ts type-label-14-strong">Pagás como quieras</p>

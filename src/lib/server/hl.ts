@@ -13,7 +13,7 @@ import type { OpcionCuotas } from '$lib/precio';
 
 export async function hl<T = any>(
 	ruta: string,
-	init?: { method?: 'GET' | 'POST'; body?: unknown }
+	init?: { method?: 'GET' | 'POST'; body?: unknown; headers?: Record<string, string> }
 ): Promise<{ status: number; cuerpo: T | null }> {
 	if (!hlConfigurado()) return { status: 503, cuerpo: null };
 	try {
@@ -22,7 +22,8 @@ export async function hl<T = any>(
 			headers: {
 				accept: 'application/json',
 				'x-tienda-clave': env.TIENDA_CLAVE!,
-				...(init?.body ? { 'content-type': 'application/json' } : {})
+				...(init?.body ? { 'content-type': 'application/json' } : {}),
+				...init?.headers
 			},
 			body: init?.body ? JSON.stringify(init.body) : undefined,
 			signal: AbortSignal.timeout(28_000)
@@ -64,7 +65,13 @@ function leerEntregas(e: any, disponible: boolean): Entregas {
  * Lo que HL dice de los envíos, de las cuotas con Mercado Pago y de cómo se ve el sitio
  * (ambilight y carruseles), en una sola consulta.
  */
-export type DeHl = { envios: Envios; cuotas: OpcionCuotas[]; apariencia: Apariencia };
+export type DeHl = {
+	envios: Envios;
+	cuotas: OpcionCuotas[];
+	apariencia: Apariencia;
+	/** Si se pueden crear cuentas y entrar (HL tiene que poder mandar mails). */
+	cuentas: boolean;
+};
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 // La última apariencia que mandó HL: si un día no contesta, el sitio no cambia de aspecto.
 let ultimaApariencia: Apariencia | null = null;
@@ -89,9 +96,12 @@ export function olvidarDatosDeHl() {
 
 export async function datosDeHl(): Promise<DeHl> {
 	if (guardadoDeHl && guardadoDeHl.hasta > Date.now()) return guardadoDeHl.valor;
-	const r = await hl<{ envios?: Partial<Envios>; cuotas?: unknown; apariencia?: unknown }>(
-		'/api/tienda/pedidos'
-	);
+	const r = await hl<{
+		envios?: Partial<Envios>;
+		cuotas?: unknown;
+		apariencia?: unknown;
+		cuentas?: { disponible?: unknown };
+	}>('/api/tienda/pedidos');
 	const e = r.status === 200 ? r.cuerpo?.envios : null;
 	const envios: Envios = e
 		? {
@@ -110,7 +120,9 @@ export async function datosDeHl(): Promise<DeHl> {
 		r.status === 200
 			? (ultimaApariencia = leerApariencia(r.cuerpo?.apariencia))
 			: (ultimaApariencia ?? leerApariencia(null));
-	const valor = { envios, cuotas, apariencia };
+	// Un HL anterior no lo manda: sin cuentas.
+	const cuentas = r.status === 200 && r.cuerpo?.cuentas?.disponible === true;
+	const valor = { envios, cuotas, apariencia, cuentas };
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
 	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };
 	return valor;

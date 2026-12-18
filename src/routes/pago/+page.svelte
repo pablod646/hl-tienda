@@ -367,9 +367,12 @@
 						<div class="ts flex flex-col gap-base">
 							<div>
 								<h2 class="ts type-heading-20">Tus datos</h2>
-								<p class="ts type-copy-14 color-subtle">
-									No hace falta crear una cuenta. Si ya tenés una, <a href="/cuenta">ingresá</a>.
-								</p>
+								{#if !data.cliente}
+									<p class="ts type-copy-14 color-subtle">
+										No hace falta crear una cuenta.{#if data.cuentas}
+											Si ya tenés una, <a href="/cuenta/ingresar?volver=%2Fpago">ingresá</a>.{/if}
+									</p>
+								{/if}
 							</div>
 							<Input
 								label="Mail"

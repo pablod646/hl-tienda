@@ -26,6 +26,17 @@ export const esPrivada = (pathname: string) =>
 export const esPedido = (pathname: string) => pathname.startsWith('/pedido/');
 
 /**
+ * Las páginas que se dibujan sin el catálogo: el pedido, la cuenta y los textos legales. Con el
+ * catálogo caído se puede entrar a la cuenta igual.
+ */
+export const sinCatalogo = (pathname: string) =>
+	esPedido(pathname) ||
+	pathname === '/cuenta' ||
+	pathname.startsWith('/cuenta/') ||
+	pathname === '/terminos' ||
+	pathname === '/privacidad';
+
+/**
  * Si este pedido puede indexarse: hay dominio definitivo, se entró por ese dominio (no por un
  * alias de Vercel) y la ruta no es privada. Los filtros del buscador los decide su página.
  */
