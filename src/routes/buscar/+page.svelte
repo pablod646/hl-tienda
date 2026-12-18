@@ -8,11 +8,14 @@
 		Button,
 		CardGrid,
 		Checkbox,
+		CheckboxGroup,
 		Collapsible,
 		Drawer,
 		EmptyState,
 		Icon,
 		Input,
+		Radio,
+		RadioGroup,
 		Select,
 		Slider,
 		Tag
@@ -149,6 +152,13 @@
 			if (c) p.set('cat', c);
 			if (c && s) p.set('sub', s);
 		});
+
+	/** La categoría como un solo valor para el grupo de opciones: "", "cat" o "cat/sub". */
+	let valorCategoria = $derived(cat ? (sub ? `${cat}/${sub}` : cat) : '');
+	const elegirValorCategoria = (v: string) => {
+		const [c, s] = v.split('/');
+		elegirCategoria(c || null, s || null);
+	};
 
 	// ─── Precio ───
 	// La barra y los campos Desde / Hasta muestran lo mismo: arrastrar escribe los campos y escribir
@@ -289,22 +299,6 @@
 	{/if}
 </svelte:head>
 
-{#snippet opcion(nombre: string, n: number, activa: boolean, onclick: () => void)}
-	<button
-		type="button"
-		class="hl-opcion"
-		class:activa
-		aria-pressed={activa}
-		disabled={n === 0 && !activa}
-		{onclick}
-	>
-		<span class="hl-tilde">
-			{#if activa}<Icon name="check" size={16} />{/if}
-		</span>
-		<span class="ts flex-1">{nombre}</span><span class="ts color-subtle tabular-nums">{n}</span>
-	</button>
-{/snippet}
-
 {#snippet beneficio(clave: Beneficio, texto: string)}
 	{@const n = cuantosBeneficio(clave)}
 	<Checkbox
@@ -315,46 +309,48 @@
 	/>
 {/snippet}
 
-<!-- `tactil`: en el panel del celular, con el slider más grande. -->
+{#snippet categoria(valor: string, nombre: string, n: number)}
+	<Radio value={valor} label={nombre} disabled={n === 0 && valorCategoria !== valor}>
+		{#snippet suffix()}<span class="ts color-subtle tabular-nums">{n}</span>{/snippet}
+	</Radio>
+{/snippet}
+
+<!-- `tactil`: en el panel del celular, con controles más grandes. -->
 {#snippet filtros(tactil: boolean)}
 	<div class="ts flex flex-col gap-section">
-		<fieldset class="hl-grupo">
-			<legend class="ts type-label-14-strong">Categoría</legend>
+		<RadioGroup
+			label="Categoría"
+			size={tactil ? 'lg' : 'md'}
+			bind:value={() => valorCategoria, elegirValorCategoria}
+		>
+			{@render categoria('', 'Todas', paraCategoria.length)}
 			{#each catalogo.categoriasVisibles as c (c.slug)}
 				{@const subs = c.subs.filter((s) => catalogo.cuantosPorSub.get(`${c.slug}/${s.slug}`))}
 				{@const n = paraCategoria.filter((p) => p.categoria === c.slug).length}
-				{@const toda = cat === c.slug && !sub}
 				{#if subs.length === 0}
-					{@render opcion(c.nombre, n, toda, () => elegirCategoria(toda ? null : c.slug))}
+					{@render categoria(c.slug, c.nombre, n)}
 				{:else}
 					<Collapsible
-						class="hl-categoria"
+						title={`${c.nombre} (${n})`}
 						bind:open={() => !!abiertas[c.slug], (v) => (abiertas[c.slug] = v)}
 					>
-						{#snippet trigger()}
-							<span class="hl-categoria-nombre" class:activa={cat === c.slug}>
-								<span>{c.nombre}</span><span class="ts color-subtle">{n}</span>
-							</span>
-						{/snippet}
-						<div class="hl-subs">
-							{@render opcion('Ver todo', n, toda, () => elegirCategoria(toda ? null : c.slug))}
+						<div class="ts flex flex-col gap-half ps-base">
+							{@render categoria(c.slug, 'Ver todo', n)}
 							{#each subs as s (s.slug)}
-								{@const activa = cat === c.slug && sub === s.slug}
-								{@render opcion(
+								{@render categoria(
+									`${c.slug}/${s.slug}`,
 									s.nombre,
-									paraCategoria.filter((p) => p.categoria === c.slug && p.sub === s.slug).length,
-									activa,
-									() => elegirCategoria(c.slug, activa ? null : s.slug)
+									paraCategoria.filter((p) => p.categoria === c.slug && p.sub === s.slug).length
 								)}
 							{/each}
 						</div>
 					</Collapsible>
 				{/if}
 			{/each}
-		</fieldset>
+		</RadioGroup>
 
-		<fieldset class="hl-grupo">
-			<legend class="ts type-label-14-strong">Precio</legend>
+		<div class="ts flex flex-col gap-half">
+			<p class="ts type-label-14-strong">Precio</p>
 			{#if preciosPosibles.length || escribirRango(rango)}
 				{#if paradas.length >= 3}
 					<!-- El aire de los costados es para que la manija no quede contra el borde del panel. -->
@@ -398,11 +394,10 @@
 			{:else}
 				<p class="ts type-copy-14 color-subtle">Sin productos con los otros filtros.</p>
 			{/if}
-		</fieldset>
+		</div>
 
 		{#if conteoMarcas.length}
-			<fieldset class="hl-grupo">
-				<legend class="ts type-label-14-strong">Marca</legend>
+			<CheckboxGroup label="Marca" size={tactil ? 'lg' : 'md'}>
 				{#if todasLasMarcas && conteoMarcas.length > 15}
 					<Input
 						size={tactil ? 'lg' : 'sm'}
@@ -417,7 +412,6 @@
 				{#each marcasVisibles as { m, n } (m)}
 					<Checkbox
 						label={`${m} (${n})`}
-						size={tactil ? 'lg' : 'md'}
 						checked={marcas.includes(m)}
 						onchange={() => alternar('marca', m)}
 					/>
@@ -438,16 +432,15 @@
 						</Button>
 					</div>
 				{/if}
-			</fieldset>
+			</CheckboxGroup>
 		{/if}
 
-		<fieldset class="hl-grupo">
-			<legend class="ts type-label-14-strong">Beneficios</legend>
+		<CheckboxGroup label="Beneficios" size={tactil ? 'lg' : 'md'}>
 			{@render beneficio('ofertas', 'En oferta')}
 			{@render beneficio('mayorista', 'Precio mayorista')}
 			{#if gratisDesde}{@render beneficio('gratis', 'Envío gratis')}{/if}
 			{@render beneficio('outlet', 'Outlet')}
-		</fieldset>
+		</CheckboxGroup>
 	</div>
 {/snippet}
 
@@ -465,12 +458,12 @@
 				{/if}
 			</p>
 		</div>
-		<div class="ts flex items-center gap-half">
+		<div class="ts flex items-center gap-half w-full md:w-auto">
 			<Button variant="secondary" class="md:hidden" onclick={() => (filtrosAbiertos = true)}>
 				{#snippet prefix()}<Icon name="sliders-horizontal" size={16} />{/snippet}
 				Filtros{aplicados.length ? ` (${aplicados.length})` : ''}
 			</Button>
-			<div class="hl-orden">
+			<div class="ts flex-1 md:flex-none md:w-192">
 				<Select
 					aria-label="Ordenar por"
 					options={ORDENES}
@@ -490,8 +483,8 @@
 		</div>
 	{/if}
 
-	<div class="hl-listado">
-		<aside class="hl-lateral" aria-label="Filtros">{@render filtros(false)}</aside>
+	<div class="ts grid grid-cols-1 md:grid-cols-filtros gap-double items-start">
+		<aside class="ts max-md:hidden" aria-label="Filtros">{@render filtros(false)}</aside>
 		<div class="ts min-w-0">
 			{#if resultados.length === 0 && marca('ofertas') && !catalogo.hayOfertas}
 				<EmptyState
@@ -553,113 +546,3 @@
 		</div>
 	{/snippet}
 </Drawer>
-
-<style>
-	.hl-listado {
-		display: grid;
-		grid-template-columns: 256px minmax(0, 1fr);
-		gap: var(--ts-space-double);
-		align-items: start;
-	}
-	.hl-lateral {
-		position: sticky;
-		top: 132px;
-		max-height: calc(100dvh - 148px);
-		overflow-y: auto;
-		/* Al hacer scroll propio, el panel recorta lo que sobresale: la casilla y su anillo de foco
-		   quedaban cortados contra el borde. El relleno les da lugar y el margen negativo conserva
-		   la alineación con el título. */
-		padding: 4px var(--ts-space-half) 4px 12px;
-		margin: -4px 0 -4px -12px;
-	}
-	.hl-orden {
-		min-width: 190px;
-	}
-	.hl-grupo {
-		display: flex;
-		flex-direction: column;
-		gap: var(--ts-space-quarter);
-		margin: 0;
-		padding: 0;
-		border: 0;
-		min-width: 0;
-	}
-	.hl-grupo legend {
-		padding: 0 0 var(--ts-space-half);
-	}
-	.hl-opcion {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		min-height: 32px;
-		padding: 0 10px 0 4px;
-		margin: 0 -10px;
-		border: 0;
-		border-radius: var(--ts-radius-md);
-		background: none;
-		color: var(--color-gray-900);
-		font: inherit;
-		font-size: 14px;
-		text-align: start;
-		cursor: pointer;
-	}
-	.hl-opcion:hover:not(:disabled) {
-		background: var(--color-gray-100);
-	}
-	.hl-opcion.activa {
-		color: var(--color-gray-1000);
-		font-weight: 600;
-	}
-	/* El tilde de la elegida; en las demás, el mismo hueco para que los nombres queden alineados. */
-	.hl-tilde {
-		display: inline-flex;
-		flex: none;
-		width: 16px;
-	}
-	/* El disparador del Collapsible, alineado con las demás opciones del panel. */
-	.hl-grupo :global(.hl-categoria .collapsible-trigger) {
-		padding: 6px 0;
-		font-size: 14px;
-		font-weight: 400;
-		color: var(--color-gray-900);
-	}
-	.hl-categoria-nombre {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		justify-content: space-between;
-		gap: var(--ts-space-half);
-		text-align: start;
-	}
-	.hl-categoria-nombre.activa {
-		color: var(--color-gray-1000);
-		font-weight: 600;
-	}
-	.hl-subs {
-		display: flex;
-		flex-direction: column;
-		padding-inline: 22px 10px;
-	}
-	.hl-opcion:disabled {
-		opacity: 0.45;
-		cursor: default;
-	}
-	@media (max-width: 767px) {
-		.hl-listado {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.hl-lateral {
-			display: none;
-		}
-		/* A 320 px, con «Filtros (1)» al lado, 190 px no entran. */
-		.hl-orden {
-			min-width: 0;
-			width: 144px;
-		}
-		.hl-opcion,
-		.hl-grupo :global(.hl-categoria .collapsible-trigger) {
-			min-height: 44px;
-			align-items: center;
-		}
-	}
-</style>
