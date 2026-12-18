@@ -158,9 +158,13 @@
 		</div>
 		<div class="hl-pie-creditos">
 			<Separator />
-			<p class="ts type-copy-12 color-subtle">
-				Creado por <a href="https://taisho.design" target="_blank" rel="noopener">taisho.design</a> con
-				TaishoDS
+			<p class="ts flex items-center gap-quarter type-copy-12 color-subtle">
+				<Icon name="taisho-logo" size={16} />
+				<span>
+					Creado por <a href="https://taisho.design" target="_blank" rel="noopener">
+						taisho.design
+					</a> con TaishoDS
+				</span>
 			</p>
 		</div>
 	</footer>
