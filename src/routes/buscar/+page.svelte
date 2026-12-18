@@ -12,6 +12,7 @@
 		Drawer,
 		EmptyState,
 		Icon,
+		Input,
 		Select,
 		Slider,
 		Tag
@@ -21,12 +22,16 @@
 	import type { Producto } from '$lib/datos';
 	import {
 		entraEnRango,
+		escribirCampo,
 		escribirRango,
+		leerCampo,
 		leerRango,
 		manijas,
 		paradasDePrecio,
+		rangoDeCampos,
 		rangoDeManijas,
-		textoRango
+		textoRango,
+		type RangoPrecio
 	} from '$lib/filtroPrecio';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { origenDe, rutaCategoria } from '$lib/sitio';
@@ -68,16 +73,23 @@
 	// El envío gratis lo define HL; con 0 no hay, y el filtro no se ofrece.
 	let gratisDesde = $derived(catalogo.envioGratisDesde);
 	let base = $derived(buscar(catalogo.visibles, q));
-	type Grupo = 'categoria' | 'marca' | 'precio';
-	/** Si pasa los filtros puestos. `sin`: el grupo que no se mira, para contar sus opciones. */
+	// Los beneficios: cada uno, qué productos cumple.
+	const BENEFICIOS = {
+		ofertas: (p: Producto) => pctOferta(p) !== null,
+		mayorista: (p: Producto) => (p.niveles?.length ?? 0) > 0,
+		gratis: (p: Producto) => !gratisDesde || p.precio >= gratisDesde,
+		outlet: (p: Producto) => !!p.outlet || !!p.liquidacion
+	};
+	type Beneficio = keyof typeof BENEFICIOS;
+	type Grupo = 'categoria' | 'marca' | 'precio' | Beneficio;
+	/** Si pasa los filtros puestos. `sin`: el filtro que no se mira, para contar sus opciones. */
 	const pasa = (p: Producto, sin?: Grupo) =>
 		(sin === 'categoria' || ((!cat || p.categoria === cat) && (!sub || p.sub === sub))) &&
 		(sin === 'marca' || marcas.length === 0 || marcas.includes(p.marca)) &&
 		(sin === 'precio' || entraEnRango(p.precio, rango)) &&
-		(!marca('ofertas') || pctOferta(p) !== null) &&
-		(!marca('outlet') || !!p.outlet || !!p.liquidacion) &&
-		(!marca('mayorista') || (p.niveles?.length ?? 0) > 0) &&
-		(!marca('gratis') || !gratisDesde || p.precio >= gratisDesde);
+		(Object.keys(BENEFICIOS) as Beneficio[]).every(
+			(b) => sin === b || !marca(b) || BENEFICIOS[b](p)
+		);
 
 	let resultados = $derived.by(() => {
 		const lista = base.filter((p) => pasa(p));
@@ -91,6 +103,34 @@
 	// apagada (salvo la elegida, que se tiene que poder quitar).
 	let paraCategoria = $derived(base.filter((p) => pasa(p, 'categoria')));
 	let paraMarca = $derived(base.filter((p) => pasa(p, 'marca')));
+	const cuantosBeneficio = (b: Beneficio) =>
+		base.filter((p) => pasa(p, b) && BENEFICIOS[b](p)).length;
+
+	// ─── Marcas ───
+	// Las que dan 0 no se muestran (salvo las elegidas). Primero las elegidas y las 8 con más
+	// productos; «Ver todas» abre la lista entera en orden alfabético, con buscador si es larga.
+	const TOPE_MARCAS = 8;
+	let todasLasMarcas = $state(false);
+	let buscaMarca = $state('');
+	let conteoMarcas = $derived(
+		catalogo.marcas
+			.map((m) => ({ m, n: paraMarca.filter((p) => p.marca === m).length }))
+			.filter((x) => x.n > 0 || marcas.includes(x.m))
+	);
+	let marcasVisibles = $derived.by(() => {
+		if (todasLasMarcas) {
+			const t = buscaMarca.trim().toLowerCase();
+			return conteoMarcas
+				.filter((x) => !t || x.m.toLowerCase().includes(t))
+				.sort((a, b) => a.m.localeCompare(b.m, 'es'));
+		}
+		const elegidas = conteoMarcas.filter((x) => marcas.includes(x.m));
+		const resto = conteoMarcas
+			.filter((x) => !marcas.includes(x.m))
+			.sort((a, b) => b.n - a.n)
+			.slice(0, TOPE_MARCAS);
+		return [...elegidas, ...resto];
+	});
 
 	// ─── Categorías ───
 	// Tocar una categoría la abre y muestra sus subcategorías; lo que filtra es «Ver todo» o la
@@ -111,17 +151,39 @@
 		});
 
 	// ─── Precio ───
+	// La barra y los campos Desde / Hasta muestran lo mismo: arrastrar escribe los campos y escribir
+	// mueve la manija. Se filtra al soltar la manija, con Enter o al salir del campo.
 	let preciosPosibles = $derived(base.filter((p) => pasa(p, 'precio')).map((p) => p.precio));
-	let paradas = $derived(paradasDePrecio(preciosPosibles, rango));
-	/** Dónde están las manijas: sigue a la dirección y, mientras se arrastra, a la mano. */
-	let tramo = $derived<[number, number]>(manijas(rango, paradas));
-	let elegido = $derived(rangoDeManijas(tramo, paradas));
-	const aplicarPrecio = (t: [number, number]) => {
-		const nuevo = escribirRango(rangoDeManijas(t, paradas));
-		tramo = manijas(leerRango(nuevo ?? ''), paradas);
+	let precioMin = $derived(preciosPosibles.length ? Math.min(...preciosPosibles) : 0);
+	let precioMax = $derived(preciosPosibles.length ? Math.max(...preciosPosibles) : 0);
+	/** Lo escrito en los campos: sigue a la dirección hasta que se toca. */
+	let desdeTxt = $derived(escribirCampo(rango.desde));
+	let hastaTxt = $derived(escribirCampo(rango.hasta));
+	let enCampos = $derived(rangoDeCampos(leerCampo(desdeTxt), leerCampo(hastaTxt)));
+	// Un valor escrito a mano se suma como parada: el slider sólo se detiene en sus paradas.
+	let paradas = $derived(paradasDePrecio(preciosPosibles, enCampos));
+	let tramo = $derived<[number, number]>(manijas(enCampos, paradas));
+	const ponerPrecio = (r: RangoPrecio) => {
+		const nuevo = escribirRango(r);
+		desdeTxt = escribirCampo(r.desde);
+		hastaTxt = escribirCampo(r.hasta);
 		if (nuevo === escribirRango(rango)) return;
 		// Ajustar el precio varias veces es un solo paso para el botón Atrás.
 		cambiar((p) => (nuevo ? p.set('precio', nuevo) : p.delete('precio')), sp.has('precio'));
+	};
+	const arrastrar = (t: [number, number]) => {
+		const r = rangoDeManijas(t, paradas);
+		desdeTxt = escribirCampo(r.desde);
+		hastaTxt = escribirCampo(r.hasta);
+	};
+	// Fuera de lo que hay (menos que el más barato, más que el más caro) es lo mismo que sin límite.
+	const aplicarCampos = () =>
+		ponerPrecio({
+			desde: enCampos.desde && enCampos.desde > precioMin ? enCampos.desde : null,
+			hasta: enCampos.hasta && enCampos.hasta < precioMax ? enCampos.hasta : null
+		});
+	const enterAplica = (e: KeyboardEvent) => {
+		if (e.key === 'Enter') aplicarCampos();
 	};
 
 	// Lo aplicado, como etiquetas que se quitan con un toque.
@@ -130,17 +192,10 @@
 			? [
 					{
 						clave: 'cat',
-						texto: catalogo.categoria(cat)?.nombre ?? cat,
+						texto:
+							(catalogo.categoria(cat)?.nombre ?? cat) +
+							(sub ? ` › ${catalogo.sub(cat, sub)?.nombre ?? sub}` : ''),
 						quitar: () => elegirCategoria(null)
-					}
-				]
-			: []),
-		...(sub
-			? [
-					{
-						clave: 'sub',
-						texto: catalogo.sub(cat, sub)?.nombre ?? sub,
-						quitar: () => poner('sub', null)
 					}
 				]
 			: []),
@@ -193,6 +248,14 @@
 		{ label: titulo, active: true }
 	]);
 
+	/** Saca los filtros; conserva lo buscado y el orden. */
+	function limpiarFiltros() {
+		const p = new URLSearchParams();
+		if (q) p.set('q', q);
+		if (sp.get('orden')) p.set('orden', orden);
+		goto(`/buscar${p.size ? `?${p}` : ''}`, { keepFocus: true, noScroll: true });
+	}
+
 	let filtrosAbiertos = $state(false);
 
 	// ─── Para Google ───
@@ -235,8 +298,21 @@
 		disabled={n === 0 && !activa}
 		{onclick}
 	>
-		<span>{nombre}</span><span class="ts color-subtle">{n}</span>
+		<span class="hl-tilde">
+			{#if activa}<Icon name="check" size={16} />{/if}
+		</span>
+		<span class="ts flex-1">{nombre}</span><span class="ts color-subtle tabular-nums">{n}</span>
 	</button>
+{/snippet}
+
+{#snippet beneficio(clave: Beneficio, texto: string)}
+	{@const n = cuantosBeneficio(clave)}
+	<Checkbox
+		label={`${texto} (${n})`}
+		disabled={n === 0 && !marca(clave)}
+		checked={marca(clave)}
+		onchange={(v) => poner(clave, v ? '1' : null)}
+	/>
 {/snippet}
 
 <!-- `tactil`: en el panel del celular, con el slider más grande. -->
@@ -278,70 +354,99 @@
 		</fieldset>
 
 		<fieldset class="hl-grupo">
-			<legend class="ts type-label-14-strong">Marca</legend>
-			{#each catalogo.marcas as m (m)}
-				{@const n = paraMarca.filter((p) => p.marca === m).length}
-				<Checkbox
-					label={`${m} (${n})`}
-					disabled={n === 0 && !marcas.includes(m)}
-					checked={marcas.includes(m)}
-					onchange={() => alternar('marca', m)}
-				/>
-			{/each}
-		</fieldset>
-
-		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Precio</legend>
-			{#if paradas.length >= 3}
-				<p class="ts type-copy-14 tabular-nums">{textoRango(elegido)}</p>
-				<!-- El aire de los costados es para que la manija no quede contra el borde del panel. -->
-				<div class="ts px-4">
-					<Slider
-						range
-						size={tactil ? 'lg' : 'md'}
-						ariaLabel="Precio"
-						values={paradas}
-						bind:value={tramo}
-						valueFormat={formatPrecio}
-						oncommit={aplicarPrecio}
-					/>
+			{#if preciosPosibles.length || escribirRango(rango)}
+				{#if paradas.length >= 3}
+					<!-- El aire de los costados es para que la manija no quede contra el borde del panel. -->
+					<div class="ts px-4 pb-half">
+						<Slider
+							range
+							size={tactil ? 'lg' : 'md'}
+							ariaLabel="Precio"
+							values={paradas}
+							bind:value={tramo}
+							valueFormat={formatPrecio}
+							onchange={arrastrar}
+							oncommit={(t) => ponerPrecio(rangoDeManijas(t, paradas))}
+						/>
+					</div>
+				{/if}
+				<div class="ts grid grid-cols-2 gap-half">
+					<Input
+						label="Desde"
+						size={tactil ? 'lg' : 'sm'}
+						inputmode="numeric"
+						placeholder={escribirCampo(precioMin)}
+						bind:value={desdeTxt}
+						onkeydown={enterAplica}
+						onblur={aplicarCampos}
+					>
+						{#snippet prefix()}${/snippet}
+					</Input>
+					<Input
+						label="Hasta"
+						size={tactil ? 'lg' : 'sm'}
+						inputmode="numeric"
+						placeholder={escribirCampo(precioMax)}
+						bind:value={hastaTxt}
+						onkeydown={enterAplica}
+						onblur={aplicarCampos}
+					>
+						{#snippet prefix()}${/snippet}
+					</Input>
 				</div>
-			{:else if preciosPosibles.length}
-				<p class="ts type-copy-14 color-subtle">
-					{formatPrecio(Math.min(...preciosPosibles))}{Math.max(...preciosPosibles) >
-					Math.min(...preciosPosibles)
-						? ` a ${formatPrecio(Math.max(...preciosPosibles))}`
-						: ''}
-				</p>
 			{:else}
 				<p class="ts type-copy-14 color-subtle">Sin productos con los otros filtros.</p>
 			{/if}
 		</fieldset>
 
+		{#if conteoMarcas.length}
+			<fieldset class="hl-grupo">
+				<legend class="ts type-label-14-strong">Marca</legend>
+				{#if todasLasMarcas && conteoMarcas.length > 15}
+					<Input
+						size={tactil ? 'lg' : 'sm'}
+						ariaLabel="Buscar marca"
+						placeholder="Buscar marca"
+						clearable
+						bind:value={buscaMarca}
+					>
+						{#snippet prefix()}<Icon name="search" size={16} />{/snippet}
+					</Input>
+				{/if}
+				{#each marcasVisibles as { m, n } (m)}
+					<Checkbox
+						label={`${m} (${n})`}
+						size={tactil ? 'lg' : 'md'}
+						checked={marcas.includes(m)}
+						onchange={() => alternar('marca', m)}
+					/>
+				{:else}
+					<p class="ts type-copy-14 color-subtle">Ninguna marca con ese nombre.</p>
+				{/each}
+				{#if conteoMarcas.length > TOPE_MARCAS + marcas.length}
+					<div>
+						<Button
+							variant="ghost"
+							size="sm"
+							onclick={() => {
+								todasLasMarcas = !todasLasMarcas;
+								buscaMarca = '';
+							}}
+						>
+							{todasLasMarcas ? 'Ver menos' : `Ver todas las marcas (${conteoMarcas.length})`}
+						</Button>
+					</div>
+				{/if}
+			</fieldset>
+		{/if}
+
 		<fieldset class="hl-grupo">
 			<legend class="ts type-label-14-strong">Beneficios</legend>
-			<Checkbox
-				label="En oferta"
-				checked={marca('ofertas')}
-				onchange={(v) => poner('ofertas', v ? '1' : null)}
-			/>
-			<Checkbox
-				label="Precio mayorista"
-				checked={marca('mayorista')}
-				onchange={(v) => poner('mayorista', v ? '1' : null)}
-			/>
-			{#if gratisDesde}
-				<Checkbox
-					label="Envío gratis"
-					checked={marca('gratis')}
-					onchange={(v) => poner('gratis', v ? '1' : null)}
-				/>
-			{/if}
-			<Checkbox
-				label="Outlet"
-				checked={marca('outlet')}
-				onchange={(v) => poner('outlet', v ? '1' : null)}
-			/>
+			{@render beneficio('ofertas', 'En oferta')}
+			{@render beneficio('mayorista', 'Precio mayorista')}
+			{#if gratisDesde}{@render beneficio('gratis', 'Envío gratis')}{/if}
+			{@render beneficio('outlet', 'Outlet')}
 		</fieldset>
 	</div>
 {/snippet}
@@ -381,13 +486,7 @@
 			{#each aplicados as a (a.clave)}
 				<Tag dismissible onclose={a.quitar} closeLabel={`Quitar ${a.texto}`}>{a.texto}</Tag>
 			{/each}
-			<Button
-				variant="ghost"
-				size="sm"
-				onclick={() => goto(q ? `/buscar?q=${encodeURIComponent(q)}` : '/buscar')}
-			>
-				Limpiar todo
-			</Button>
+			<Button variant="ghost" size="sm" onclick={limpiarFiltros}>Limpiar filtros</Button>
 		</div>
 	{/if}
 
@@ -411,12 +510,15 @@
 					description="Probá quitando algún filtro, o buscá por la marca o el modelo."
 				>
 					{#snippet actions()}
-						{#if preciosPosibles.length}
-							<Button variant="primary" onclick={() => poner('precio', null)}>
-								Quitar el precio
-							</Button>
+						{@const ultimo = aplicados.at(-1)}
+						{#if ultimo}
+							<Button variant="primary" onclick={ultimo.quitar}>Quitar {ultimo.texto}</Button>
+							{#if aplicados.length > 1}
+								<Button variant="secondary" onclick={limpiarFiltros}>Limpiar filtros</Button>
+							{/if}
+						{:else}
+							<Button variant="secondary" href="/buscar">Ver todos los productos</Button>
 						{/if}
-						<Button variant="secondary" href="/buscar">Ver todos los productos</Button>
 					{/snippet}
 				</EmptyState>
 			{:else}
@@ -434,17 +536,28 @@
 <Drawer bind:open={filtrosAbiertos} side="left" size="sm" title="Filtros">
 	{@render filtros(true)}
 	{#snippet footer()}
-		<Button variant="primary" class="w-full" onclick={() => (filtrosAbiertos = false)}>
-			Ver {resultados.length}
-			{resultados.length === 1 ? 'producto' : 'productos'}
-		</Button>
+		<div class="ts flex gap-half w-full">
+			<Button variant="secondary" disabled={!aplicados.length} onclick={limpiarFiltros}>
+				Limpiar
+			</Button>
+			<Button
+				variant="primary"
+				class="flex-1"
+				disabled={!resultados.length}
+				onclick={() => (filtrosAbiertos = false)}
+			>
+				{resultados.length
+					? `Ver ${resultados.length} ${resultados.length === 1 ? 'producto' : 'productos'}`
+					: 'Sin productos'}
+			</Button>
+		</div>
 	{/snippet}
 </Drawer>
 
 <style>
 	.hl-listado {
 		display: grid;
-		grid-template-columns: 240px minmax(0, 1fr);
+		grid-template-columns: 256px minmax(0, 1fr);
 		gap: var(--ts-space-double);
 		align-items: start;
 	}
@@ -476,9 +589,10 @@
 	}
 	.hl-opcion {
 		display: flex;
-		justify-content: space-between;
-		gap: var(--ts-space-half);
-		padding: 6px 10px;
+		align-items: center;
+		gap: 6px;
+		min-height: 32px;
+		padding: 0 10px 0 4px;
 		margin: 0 -10px;
 		border: 0;
 		border-radius: var(--ts-radius-md);
@@ -493,9 +607,14 @@
 		background: var(--color-gray-100);
 	}
 	.hl-opcion.activa {
-		background: var(--color-gray-100);
 		color: var(--color-gray-1000);
 		font-weight: 600;
+	}
+	/* El tilde de la elegida; en las demás, el mismo hueco para que los nombres queden alineados. */
+	.hl-tilde {
+		display: inline-flex;
+		flex: none;
+		width: 16px;
 	}
 	/* El disparador del Collapsible, alineado con las demás opciones del panel. */
 	.hl-grupo :global(.hl-categoria .collapsible-trigger) {

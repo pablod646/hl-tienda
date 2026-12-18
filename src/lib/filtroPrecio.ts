@@ -2,7 +2,7 @@
 //
 // Los precios van de unos miles a más de un millón y casi todos son bajos: con un paso parejo, la
 // mitad del recorrido quedaría vacía. Por eso el slider cae en paradas redondas (1, 2, 3, 5 y 7
-// por cada potencia de 10), desde el producto más barato hasta el más caro de lo que se lista.
+// por cada potencia de 10). Las puntas son el producto más barato y el más caro de lo que se lista.
 //
 // En la dirección va `precio=desde-hasta`, con cualquiera de los dos vacío (= sin límite).
 import { formatPrecio } from './precio';
@@ -36,12 +36,15 @@ export function textoRango(r: RangoPrecio): string {
 const GRUESAS = [1, 2, 3, 5, 7];
 const FINAS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9];
 
+/** Las puntas son los precios reales; en el medio, sólo los escalones redondos que caen entre ellas. */
 function escala(min: number, max: number, pasos: number[]): number[] {
-	const todas: number[] = [];
-	for (let k = 0; k <= 9; k++) for (const p of pasos) todas.push(Math.round(p * 10 ** k));
-	const i = todas.findLastIndex((v) => v <= min);
-	const j = todas.findIndex((v) => v >= max);
-	return todas.slice(Math.max(i, 0), j < 0 ? undefined : j + 1);
+	const medio: number[] = [];
+	for (let k = 0; k <= 9; k++)
+		for (const p of pasos) {
+			const v = Math.round(p * 10 ** k);
+			if (v > min && v < max) medio.push(v);
+		}
+	return min === max ? [min] : [min, ...medio, max];
 }
 
 /**
@@ -76,3 +79,13 @@ export function rangoDeManijas([a, b]: [number, number], paradas: number[]): Ran
 	else if (i === j) i = Math.max(ultima - 1, 0);
 	return { desde: i <= 0 ? null : paradas[i], hasta: j >= ultima || j < 0 ? null : paradas[j] };
 }
+
+/** Lo que se escribió en Desde o Hasta: sólo los dígitos; vacío = sin límite. */
+export const leerCampo = (texto: string): number | null => Number(texto.replace(/\D/g, '')) || null;
+
+/** Para mostrar en el campo, con separador de miles. */
+export const escribirCampo = (n: number | null): string => (n ? n.toLocaleString('es-AR') : '');
+
+/** El rango de los dos campos; Desde mayor que Hasta se da vuelta. */
+export const rangoDeCampos = (desde: number | null, hasta: number | null): RangoPrecio =>
+	desde && hasta && desde > hasta ? { desde: hasta, hasta: desde } : { desde, hasta };
