@@ -9,7 +9,6 @@
 		CardGrid,
 		Checkbox,
 		CheckboxGroup,
-		Collapsible,
 		Drawer,
 		EmptyState,
 		Icon,
@@ -50,7 +49,10 @@
 	let sp = $derived(page.url.searchParams);
 	let q = $derived(sp.get('q') ?? '');
 	let cat = $derived(sp.get('cat') ?? '');
-	let sub = $derived(sp.get('sub') ?? '');
+	/** Las subcategorías elegidas (de la categoría elegida): se suman, como las marcas. */
+	let subs = $derived(cat ? sp.getAll('sub') : []);
+	/** La única subcategoría elegida, para el título y la dirección que indexa Google. */
+	let sub = $derived(subs.length === 1 ? subs[0] : '');
 	let marcas = $derived(sp.getAll('marca'));
 	let rango = $derived(leerRango(sp.get('precio') ?? ''));
 	let orden = $derived(sp.get('orden') ?? 'relevancia');
@@ -84,10 +86,12 @@
 		outlet: (p: Producto) => !!p.outlet || !!p.liquidacion
 	};
 	type Beneficio = keyof typeof BENEFICIOS;
-	type Grupo = 'categoria' | 'marca' | 'precio' | Beneficio;
+	type Grupo = 'categoria' | 'sub' | 'marca' | 'precio' | Beneficio;
 	/** Si pasa los filtros puestos. `sin`: el filtro que no se mira, para contar sus opciones. */
 	const pasa = (p: Producto, sin?: Grupo) =>
-		(sin === 'categoria' || ((!cat || p.categoria === cat) && (!sub || p.sub === sub))) &&
+		(sin === 'categoria' || !cat || p.categoria === cat) &&
+		// Contar otra categoría no mira las subcategorías: elegirla las suelta.
+		(sin === 'sub' || sin === 'categoria' || subs.length === 0 || subs.includes(p.sub ?? '')) &&
 		(sin === 'marca' || marcas.length === 0 || marcas.includes(p.marca)) &&
 		(sin === 'precio' || entraEnRango(p.precio, rango)) &&
 		(Object.keys(BENEFICIOS) as Beneficio[]).every(
@@ -136,29 +140,21 @@
 	});
 
 	// ─── Categorías ───
-	// Tocar una categoría la abre y muestra sus subcategorías; lo que filtra es «Ver todo» o la
-	// subcategoría. La elegida llega abierta.
-	let abiertas = $state<Record<string, boolean>>({});
-	let vista = '';
-	$effect.pre(() => {
-		if (cat && cat !== vista) abiertas[cat] = true;
-		vista = cat;
-	});
-	// Cambiar de categoría suelta la subcategoría: es de la anterior y no daría ningún resultado.
-	const elegirCategoria = (c: string | null, s: string | null = null) =>
+	// La categoría es la navegación: una sola. Dentro de ella, sus subcategorías son un filtro más y
+	// se pueden tildar varias (taladros y amoladoras), como las marcas.
+	// Cambiar de categoría suelta las subcategorías: son de la anterior y no darían ningún resultado.
+	const elegirCategoria = (c: string | null) =>
 		cambiar((p) => {
 			p.delete('cat');
 			p.delete('sub');
 			if (c) p.set('cat', c);
-			if (c && s) p.set('sub', s);
 		});
-
-	/** La categoría como un solo valor para el grupo de opciones: "", "cat" o "cat/sub". */
-	let valorCategoria = $derived(cat ? (sub ? `${cat}/${sub}` : cat) : '');
-	const elegirValorCategoria = (v: string) => {
-		const [c, s] = v.split('/');
-		elegirCategoria(c || null, s || null);
-	};
+	let subsDeCat = $derived(
+		(catalogo.categoria(cat)?.subs ?? []).filter((s) =>
+			catalogo.cuantosPorSub.get(`${cat}/${s.slug}`)
+		)
+	);
+	let paraSub = $derived(base.filter((p) => pasa(p, 'sub')));
 
 	// ─── Precio ───
 	// La barra y los campos Desde / Hasta muestran lo mismo: arrastrar escribe los campos y escribir
@@ -202,13 +198,16 @@
 			? [
 					{
 						clave: 'cat',
-						texto:
-							(catalogo.categoria(cat)?.nombre ?? cat) +
-							(sub ? ` › ${catalogo.sub(cat, sub)?.nombre ?? sub}` : ''),
+						texto: catalogo.categoria(cat)?.nombre ?? cat,
 						quitar: () => elegirCategoria(null)
 					}
 				]
 			: []),
+		...subs.map((s) => ({
+			clave: `sub-${s}`,
+			texto: catalogo.sub(cat, s)?.nombre ?? s,
+			quitar: () => alternar('sub', s)
+		})),
 		...marcas.map((m) => ({ clave: `marca-${m}`, texto: m, quitar: () => alternar('marca', m) })),
 		...(escribirRango(rango)
 			? [
@@ -243,7 +242,10 @@
 		q
 			? `Resultados para «${q}»`
 			: cat
-				? (sub && catalogo.sub(cat, sub)?.nombre) || catalogo.categoria(cat)?.nombre || 'Productos'
+				? (subs.length === 2 && subs.map((s) => catalogo.sub(cat, s)?.nombre ?? s).join(' y ')) ||
+					(sub && catalogo.sub(cat, sub)?.nombre) ||
+					catalogo.categoria(cat)?.nombre ||
+					'Productos'
 				: marca('outlet')
 					? 'Outlet'
 					: marca('ofertas')
@@ -273,7 +275,10 @@
 	// existe y muestra algo. Cualquier otra combinación (texto buscado, marca, precio, orden…)
 	// son infinitas direcciones con los mismos productos: van con «noindex».
 	let soloCategoria = $derived(
-		[...sp.keys()].every((k) => k === 'cat' || k === 'sub') && (!sub || !!cat)
+		// Con varias subcategorías es una combinación más: no se indexa.
+		[...sp.keys()].every((k) => k === 'cat' || k === 'sub') &&
+			sp.getAll('sub').length <= 1 &&
+			(!sp.has('sub') || !!cat)
 	);
 	let seIndexa = $derived(
 		soloCategoria &&
@@ -310,7 +315,7 @@
 {/snippet}
 
 {#snippet categoria(valor: string, nombre: string, n: number)}
-	<Radio value={valor} label={nombre} disabled={n === 0 && valorCategoria !== valor}>
+	<Radio value={valor} label={nombre} disabled={n === 0 && cat !== valor}>
 		{#snippet suffix()}<span class="ts color-subtle tabular-nums">{n}</span>{/snippet}
 	</Radio>
 {/snippet}
@@ -321,33 +326,31 @@
 		<RadioGroup
 			label="Categoría"
 			size={tactil ? 'lg' : 'md'}
-			bind:value={() => valorCategoria, elegirValorCategoria}
+			bind:value={() => cat, (v) => elegirCategoria(v || null)}
 		>
 			{@render categoria('', 'Todas', paraCategoria.length)}
 			{#each catalogo.categoriasVisibles as c (c.slug)}
-				{@const subs = c.subs.filter((s) => catalogo.cuantosPorSub.get(`${c.slug}/${s.slug}`))}
-				{@const n = paraCategoria.filter((p) => p.categoria === c.slug).length}
-				{#if subs.length === 0}
-					{@render categoria(c.slug, c.nombre, n)}
-				{:else}
-					<Collapsible
-						title={`${c.nombre} (${n})`}
-						bind:open={() => !!abiertas[c.slug], (v) => (abiertas[c.slug] = v)}
-					>
-						<div class="ts flex flex-col gap-half ps-base">
-							{@render categoria(c.slug, 'Ver todo', n)}
-							{#each subs as s (s.slug)}
-								{@render categoria(
-									`${c.slug}/${s.slug}`,
-									s.nombre,
-									paraCategoria.filter((p) => p.categoria === c.slug && p.sub === s.slug).length
-								)}
-							{/each}
-						</div>
-					</Collapsible>
-				{/if}
+				{@render categoria(
+					c.slug,
+					c.nombre,
+					paraCategoria.filter((p) => p.categoria === c.slug).length
+				)}
 			{/each}
 		</RadioGroup>
+
+		{#if subsDeCat.length}
+			<CheckboxGroup label={catalogo.categoria(cat)?.nombre ?? 'Tipo'} size={tactil ? 'lg' : 'md'}>
+				{#each subsDeCat as s (s.slug)}
+					{@const n = paraSub.filter((p) => p.sub === s.slug).length}
+					<Checkbox
+						label={`${s.nombre} (${n})`}
+						disabled={n === 0 && !subs.includes(s.slug)}
+						checked={subs.includes(s.slug)}
+						onchange={() => alternar('sub', s.slug)}
+					/>
+				{/each}
+			</CheckboxGroup>
+		{/if}
 
 		<div class="ts flex flex-col gap-half">
 			<p class="ts type-label-14-strong">Precio</p>
