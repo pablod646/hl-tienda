@@ -5,8 +5,9 @@
 // reenvía a HL en cada pregunta. También guarda el nombre (para el encabezado, sin preguntarle a
 // HL en cada página) y el mail que espera el código de verificación. Nada de esto pasa por la
 // caché del catálogo.
-import type { Cookies, RequestEvent } from '@sveltejs/kit';
+import { redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { hl } from '$lib/server/hl';
+import type { PedidoDeCuenta } from '$lib/estadoPedido';
 
 const NOVENTA_DIAS = 60 * 60 * 24 * 90;
 
@@ -44,6 +45,15 @@ export function ponerSesion(cookies: Cookies, url: URL, token: string, nombre: s
 	);
 	cookies.delete(nombreCookie(url, 'tienda_verificar'), { path: '/' });
 	cookies.delete(nombreCookie(url, 'tienda_prueba'), { path: '/' });
+}
+
+/** Después de cambiar los datos: el encabezado saluda con el nombre nuevo. */
+export function ponerNombre(cookies: Cookies, url: URL, nombre: string) {
+	cookies.set(
+		nombreCookie(url, 'tienda_cliente'),
+		nombre.slice(0, 120),
+		opciones(url, NOVENTA_DIAS)
+	);
 }
 
 export function borrarSesion(cookies: Cookies, url: URL) {
@@ -95,6 +105,21 @@ export function volverSeguro(v: string | null | undefined, porDefecto = '/cuenta
 	return u.pathname + u.search + u.hash;
 }
 
+/**
+ * Sin sesión, o HL dice que venció: se borran las cookies y se pide entrar, para volver a esta
+ * misma página después.
+ */
+export function pedirIngreso(evento: Pick<RequestEvent, 'cookies' | 'url'>): never {
+	borrarSesion(evento.cookies, evento.url);
+	const volver = evento.url.pathname;
+	redirect(
+		303,
+		volver === '/cuenta'
+			? '/cuenta/ingresar'
+			: `/cuenta/ingresar?volver=${encodeURIComponent(volver)}`
+	);
+}
+
 /** Una pregunta a HL sobre la cuenta: con la sesión, la IP y el navegador del cliente. */
 export function hlCuenta<T = any>(
 	evento: Pick<RequestEvent, 'cookies' | 'url' | 'request' | 'getClientAddress'>,
@@ -131,12 +156,15 @@ export type RespuestaCuenta = {
 		| 'clave'
 		| 'credenciales'
 		| 'verificar'
+		| 'sesion'
+		| 'pedidos'
 		| 'error';
 	mensaje?: string;
 	errores?: Record<string, string>;
 	sesion?: string;
 	prueba?: string;
 	cliente?: { nombre: string; email: string };
+	pedidos?: PedidoDeCuenta[];
 };
 
 /** El mensaje para mostrar cuando HL no contestó o algo falló. */

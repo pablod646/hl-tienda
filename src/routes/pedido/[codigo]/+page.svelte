@@ -6,6 +6,7 @@
 	import { Badge, Button, Card, Icon, Link, Note, Separator, toast } from '@taishods/ui';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
+	import { etiquetaEstado } from '$lib/estadoPedido';
 
 	let { data } = $props();
 	let p = $derived(data.pedido);
@@ -34,13 +35,15 @@
 		vencido: 'El pedido venció sin pagarse',
 		cancelado: 'El pedido se canceló'
 	};
-	const ESTADO: Record<string, { texto: string; variante: 'success' | 'warning' | 'default' }> = {
-		pagado: { texto: 'Pagado', variante: 'success' },
-		entregado: { texto: 'Entregado', variante: 'success' },
-		pendiente: { texto: 'Espera el pago', variante: 'warning' },
-		vencido: { texto: 'Vencido', variante: 'default' },
-		cancelado: { texto: 'Cancelado', variante: 'default' }
-	};
+	let etiqueta = $derived(
+		etiquetaEstado({
+			estado: p.estado,
+			entrega: p.entrega,
+			listo,
+			despachado,
+			revisar: !!p.a_revisar
+		})
+	);
 
 	const fecha = (f: string | null) =>
 		f
@@ -92,12 +95,18 @@
 </svelte:head>
 
 <div class="hl-pedido">
+	{#if data.cliente}
+		<div>
+			<Button variant="ghost" size="sm" href="/cuenta/pedidos">
+				{#snippet prefix()}<Icon name="arrow-left" size={16} />{/snippet}
+				Mis pedidos
+			</Button>
+		</div>
+	{/if}
 	<div class="ts flex flex-col gap-half">
 		<div class="ts flex items-center gap-half flex-wrap">
 			<span class="ts type-label-14 color-subtle">Pedido N° {p.numero}</span>
-			<Badge variant={ESTADO[p.estado].variante}>
-				{listo ? 'Listo para retirar' : despachado ? 'Despachado' : ESTADO[p.estado].texto}
-			</Badge>
+			<Badge variant={etiqueta.variante}>{etiqueta.texto}</Badge>
 		</div>
 		<h1 class="ts type-heading-32">
 			{listo ? 'Tu pedido está listo' : despachado ? 'Tu pedido está en camino' : TITULO[p.estado]}

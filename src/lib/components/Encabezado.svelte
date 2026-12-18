@@ -190,7 +190,11 @@
 			{#if page.data.cliente}
 				<Menu placement="bottom-end" ariaLabel="Mi cuenta">
 					{#snippet trigger(attrs)}
-						<Button variant="ghost" aria-label="Mi cuenta" {...attrs}>
+						<Button
+							variant="ghost"
+							aria-label={saludo === 'Mi cuenta' ? 'Mi cuenta' : `${saludo}: mi cuenta`}
+							{...attrs}
+						>
 							{#snippet prefix()}<Icon name="user" size={20} />{/snippet}
 							<span class="hl-cuenta-texto">{saludo}</span>
 						</Button>
@@ -198,6 +202,14 @@
 					<MenuItem href="/cuenta">
 						{#snippet icon()}<Icon name="user" size={16} />{/snippet}
 						Mi cuenta
+					</MenuItem>
+					<MenuItem href="/cuenta/pedidos">
+						{#snippet icon()}<Icon name="package" size={16} />{/snippet}
+						Mis pedidos
+					</MenuItem>
+					<MenuItem href="/cuenta/datos">
+						{#snippet icon()}<Icon name="id-card" size={16} />{/snippet}
+						Mis datos
 					</MenuItem>
 					<MenuSeparator />
 					<MenuItem onselect={() => formSalir?.requestSubmit()}>
