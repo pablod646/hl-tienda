@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Listado y resultados de búsqueda. Los filtros viven en la URL: se puede compartir el enlace
 	// y el botón Atrás del navegador deshace el último filtro.
+	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
@@ -55,7 +56,17 @@
 	let sub = $derived(subs.length === 1 ? subs[0] : '');
 	let marcas = $derived(sp.getAll('marca'));
 	let rango = $derived(leerRango(sp.get('precio') ?? ''));
-	let orden = $derived(sp.get('orden') ?? 'relevancia');
+	// El orden elegido acompaña la visita: los enlaces de categoría del encabezado, del menú o de la
+	// ficha llevan a /buscar sin él. Se recuerda en la sesión y se usa cuando la dirección no trae
+	// uno (la dirección no cambia: lo que se comparte y lo que indexa Google siguen igual).
+	const CLAVE_ORDEN = 'hl.orden';
+	let ordenRecordado = $state(browser ? sessionStorage.getItem(CLAVE_ORDEN) : null);
+	let orden = $derived(sp.get('orden') ?? ordenRecordado ?? 'relevancia');
+	const elegirOrden = (v: string) => {
+		ordenRecordado = v;
+		sessionStorage.setItem(CLAVE_ORDEN, v);
+		poner('orden', v === 'relevancia' ? null : v);
+	};
 	const marca = (clave: string) => sp.get(clave) === '1';
 
 	function cambiar(fn: (p: URLSearchParams) => void, replaceState = false) {
@@ -264,7 +275,7 @@
 	function limpiarFiltros() {
 		const p = new URLSearchParams();
 		if (q) p.set('q', q);
-		if (sp.get('orden')) p.set('orden', orden);
+		if (orden !== 'relevancia') p.set('orden', orden);
 		goto(`/buscar${p.size ? `?${p}` : ''}`, { keepFocus: true, noScroll: true });
 	}
 
@@ -471,7 +482,7 @@
 					aria-label="Ordenar por"
 					options={ORDENES}
 					value={orden}
-					onchange={(v) => poner('orden', v === 'relevancia' ? null : String(v))}
+					onchange={(v) => elegirOrden(String(v))}
 				/>
 			</div>
 		</div>
