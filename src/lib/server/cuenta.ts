@@ -120,12 +120,10 @@ export function pedirIngreso(evento: Pick<RequestEvent, 'cookies' | 'url'>): nev
 	);
 }
 
-/** Una pregunta a HL sobre la cuenta: con la sesión, la IP y el navegador del cliente. */
-export function hlCuenta<T = any>(
-	evento: Pick<RequestEvent, 'cookies' | 'url' | 'request' | 'getClientAddress'>,
-	accion: string,
-	body?: Record<string, unknown>
-) {
+type EventoCuenta = Pick<RequestEvent, 'cookies' | 'url' | 'request' | 'getClientAddress'>;
+
+/** Con qué se presenta el cliente ante HL: la sesión (si entró), la IP y el navegador. */
+export function cabecerasDeCuenta(evento: EventoCuenta): Record<string, string> {
 	const sesion = leerSesion(evento.cookies, evento.url);
 	let ip = '';
 	try {
@@ -133,14 +131,23 @@ export function hlCuenta<T = any>(
 	} catch {
 		// Sin dirección (pruebas): HL no cuenta el límite por IP.
 	}
+	return {
+		...(sesion ? { 'x-tienda-sesion': sesion } : {}),
+		...(ip ? { 'x-tienda-ip': ip } : {}),
+		'x-tienda-ua': (evento.request.headers.get('user-agent') ?? '').slice(0, 300)
+	};
+}
+
+/** Una pregunta a HL sobre la cuenta: con la sesión, la IP y el navegador del cliente. */
+export function hlCuenta<T = any>(
+	evento: EventoCuenta,
+	accion: string,
+	body?: Record<string, unknown>
+) {
 	return hl<T>(`/api/tienda/clientes/${accion}`, {
 		method: body ? 'POST' : 'GET',
 		body,
-		headers: {
-			...(sesion ? { 'x-tienda-sesion': sesion } : {}),
-			...(ip ? { 'x-tienda-ip': ip } : {}),
-			'x-tienda-ua': (evento.request.headers.get('user-agent') ?? '').slice(0, 300)
-		}
+		headers: cabecerasDeCuenta(evento)
 	});
 }
 

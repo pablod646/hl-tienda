@@ -6,7 +6,7 @@ import type { LayoutServerLoad } from './$types';
 export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) => {
 	// El navegador vuelve a pedirlo (`invalidate`) cuando lo que tiene quedó viejo: ver +layout.svelte.
 	depends('tienda:catalogo');
-	const [catalogo, { envios, cuotas, apariencia, cuentas }] = await Promise.all([
+	const [catalogo, { envios, cuotas, apariencia, cuentas, datosCuenta }] = await Promise.all([
 		leerCatalogo(),
 		datosDeHl()
 	]);
@@ -21,6 +21,8 @@ export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) 
 		cuotas,
 		apariencia,
 		cuentas,
+		// Direcciones guardadas y factura con CUIT (HL con la migración de la etapa 3).
+		datosCuenta,
 		cliente: clienteDeCookies(cookies, url),
 		ahora: Date.now()
 	};
