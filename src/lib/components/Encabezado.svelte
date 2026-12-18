@@ -2,7 +2,17 @@
 	// Encabezado: el buscador es el centro, siempre visible, con sugerencias mientras se escribe.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge, Button, Combobox, Drawer, Icon, type SelectOption } from '@taishods/ui';
+	import {
+		Badge,
+		Button,
+		Combobox,
+		Drawer,
+		Icon,
+		Menu,
+		MenuItem,
+		MenuSeparator,
+		type SelectOption
+	} from '@taishods/ui';
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
@@ -39,6 +49,22 @@
 		if (!menuAbierto) nivel2 = null;
 	});
 	let oscuro = $state(false);
+
+	// La cuenta: con sesión, un menú con el nombre; sin sesión, «Ingresar» (sólo si la tienda
+	// ofrece cuentas). Al entrar se vuelve a la página en la que estaba.
+	let formSalir = $state<HTMLFormElement>();
+	let saludo = $derived.by(() => {
+		const nombre = String(page.data.cliente?.nombre ?? '')
+			.trim()
+			.split(/\s+/)[0];
+		return nombre ? `Hola, ${nombre}` : 'Mi cuenta';
+	});
+	let ingresar = $derived.by(() => {
+		const aca = page.url.pathname + page.url.search;
+		return aca === '/' || aca.startsWith('/cuenta')
+			? '/cuenta/ingresar'
+			: `/cuenta/ingresar?volver=${encodeURIComponent(aca)}`;
+	});
 
 	$effect(() => {
 		oscuro = document.documentElement.classList.contains('dark');
@@ -161,9 +187,31 @@
 			>
 				{#if oscuro}<Icon name="sun" size={20} />{:else}<Icon name="moon" size={20} />{/if}
 			</Button>
-			<Button variant="ghost" shape="square" aria-label="Mi cuenta" href="/cuenta">
-				<Icon name="user" size={20} />
-			</Button>
+			{#if page.data.cliente}
+				<Menu placement="bottom-end" ariaLabel="Mi cuenta">
+					{#snippet trigger(attrs)}
+						<Button variant="ghost" aria-label="Mi cuenta" {...attrs}>
+							{#snippet prefix()}<Icon name="user" size={20} />{/snippet}
+							<span class="hl-cuenta-texto">{saludo}</span>
+						</Button>
+					{/snippet}
+					<MenuItem href="/cuenta">
+						{#snippet icon()}<Icon name="user" size={16} />{/snippet}
+						Mi cuenta
+					</MenuItem>
+					<MenuSeparator />
+					<MenuItem onselect={() => formSalir?.requestSubmit()}>
+						{#snippet icon()}<Icon name="log-out" size={16} />{/snippet}
+						Salir
+					</MenuItem>
+				</Menu>
+				<form method="POST" action="/cuenta/salir" bind:this={formSalir} hidden></form>
+			{:else if page.data.cuentas}
+				<Button variant="ghost" aria-label="Ingresar" href={ingresar}>
+					{#snippet prefix()}<Icon name="user" size={20} />{/snippet}
+					<span class="hl-cuenta-texto">Ingresar</span>
+				</Button>
+			{/if}
 			<Button
 				variant="secondary"
 				aria-label={catalogo.caido ? 'Carrito' : `Carrito, ${productosTexto(carrito.unidades)}`}
@@ -346,7 +394,8 @@
 			max-width: none;
 		}
 		.hl-marca-texto,
-		.hl-carrito-texto {
+		.hl-carrito-texto,
+		.hl-cuenta-texto {
 			display: none;
 		}
 	}
