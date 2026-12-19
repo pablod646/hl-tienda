@@ -1,0 +1,21 @@
+import type { Handle } from '@sveltejs/kit';
+import { seIndexa, sinCatalogo } from '$lib/sitio';
+
+// Lo que no tiene que aparecer en Google lleva el encabezado «noindex»: todo el sitio mientras
+// no haya dominio definitivo (PUBLIC_SITIO_URL), y siempre el carrito, el pago, los pedidos y
+// la cuenta. Va como encabezado para que valga también para lo que no es una página.
+export const handle: Handle = async ({ event, resolve }) => {
+	let res = await resolve(event);
+	// Sin catálogo la página dice que la tienda tiene un problema, y lo contesta como un 503:
+	// así Google vuelve más tarde en vez de tomar la página por buena (o los productos por
+	// borrados). La página de un pedido no necesita el catálogo y sigue igual; los datos que pide
+	// el navegador al navegar tampoco (los tiene que poder leer para mostrar el aviso).
+	if (event.locals.catalogoCaido && !event.isDataRequest && !sinCatalogo(event.url.pathname)) {
+		res = new Response(res.body, { status: 503, headers: res.headers });
+		res.headers.set('retry-after', '120');
+		res.headers.set('cache-control', 'no-store');
+	}
+	if (!seIndexa(event.url) || res.status === 503)
+		res.headers.set('x-robots-tag', 'noindex, nofollow');
+	return res;
+};
