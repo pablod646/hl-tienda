@@ -3,6 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { Button, Card, EmptyState, Icon, Note } from '@taishods/ui';
 	import TablaPedidos from '$lib/components/TablaPedidos.svelte';
+	import { cuitConGuiones, lineaCalle, lineaLocalidad, nombreCondicionIva } from '$lib/cuentaDatos';
 
 	let { data } = $props();
 	let reintentando = $state(false);
@@ -81,24 +82,85 @@
 			{/if}
 		</section>
 
-		<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="titulo-datos">
-			<h2 class="ts type-heading-20" id="titulo-datos">Mis datos</h2>
-			{#if !data.datos}
-				{@render error('tus datos')}
-			{:else}
-				<Card padding="md">
-					<div class="ts flex flex-col gap-base">
-						{@render dato('Nombre y apellido', data.datos.nombre)}
-						{@render dato('Mail', data.datos.email)}
-						{@render dato('Teléfono', data.datos.telefono)}
-						{@render dato('DNI o CUIT', documento(data.datos.documento))}
-						<div>
-							<Button variant="secondary" href="/cuenta/datos">Editar mis datos</Button>
+		<div class="ts flex flex-col gap-section min-w-0">
+			<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="titulo-datos">
+				<h2 class="ts type-heading-20" id="titulo-datos">Mis datos</h2>
+				{#if !data.datos}
+					{@render error('tus datos')}
+				{:else}
+					<Card padding="md">
+						<div class="ts flex flex-col gap-base">
+							{@render dato('Nombre y apellido', data.datos.nombre)}
+							{@render dato('Mail', data.datos.email)}
+							{@render dato('Teléfono', data.datos.telefono)}
+							{@render dato('DNI o CUIT', documento(data.datos.documento))}
+							<div>
+								<Button variant="secondary" href="/cuenta/datos">Editar mis datos</Button>
+							</div>
 						</div>
-					</div>
-				</Card>
+					</Card>
+				{/if}
+			</section>
+
+			{#if data.datosCuenta && !data.guardados}
+				{@render error('tus direcciones y tus datos de facturación')}
+			{:else if data.datosCuenta && data.guardados}
+				{@const principal = data.guardados?.direcciones.find((d) => d.principal) ?? null}
+				{@const cantidad = data.guardados?.direcciones.length ?? 0}
+				{@const f = data.guardados.facturacion}
+				<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="titulo-direcciones">
+					<h2 class="ts type-heading-20" id="titulo-direcciones">Mis direcciones</h2>
+					<Card padding="md">
+						<div class="ts flex flex-col gap-base">
+							{#if principal}
+								<div class="ts flex flex-col gap-quarter min-w-0">
+									<p class="ts type-label-12 color-subtle">Principal</p>
+									<p class="ts type-copy-14 truncate">
+										{lineaCalle({ ...principal, piso: principal.piso ?? '' })}
+									</p>
+									<p class="ts type-copy-12 color-subtle truncate">{lineaLocalidad(principal)}</p>
+								</div>
+								{#if cantidad > 1}
+									<p class="ts type-copy-14 color-subtle">
+										{cantidad === 2 ? 'Y 1 dirección más.' : `Y ${cantidad - 1} direcciones más.`}
+									</p>
+								{/if}
+							{:else}
+								<p class="ts type-copy-14 color-subtle">Todavía no guardaste direcciones.</p>
+							{/if}
+							<div>
+								<Button variant="secondary" href="/cuenta/direcciones">
+									{cantidad > 0 ? 'Ver mis direcciones' : 'Agregar dirección'}
+								</Button>
+							</div>
+						</div>
+					</Card>
+				</section>
+
+				<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="titulo-facturacion">
+					<h2 class="ts type-heading-20" id="titulo-facturacion">Facturación</h2>
+
+					<Card padding="md">
+						<div class="ts flex flex-col gap-base">
+							{#if f}
+								{@render dato('Razón social', f.razon_social)}
+								{@render dato('CUIT', cuitConGuiones(f.cuit))}
+								{@render dato('Condición frente al IVA', nombreCondicionIva(f.iva))}
+							{:else}
+								<p class="ts type-copy-14 color-subtle">
+									Facturamos como consumidor final. Si necesitás factura con CUIT, cargá tus datos.
+								</p>
+							{/if}
+							<div>
+								<Button variant="secondary" href="/cuenta/facturacion">
+									{f ? 'Editar datos de facturación' : 'Cargar datos de facturación'}
+								</Button>
+							</div>
+						</div>
+					</Card>
+				</section>
 			{/if}
-		</section>
+		</div>
 	</div>
 
 	<form method="POST" action="/cuenta/salir">

@@ -74,6 +74,8 @@ export type DeHl = {
 	cuentas: boolean;
 	/** WhatsApp y mail de la tienda (se cargan en HL). Lo que falta viene en null. */
 	contacto: Contacto;
+	/** Si HL ya guarda direcciones y toma la factura con CUIT (si no, el pago no los ofrece). */
+	datosCuenta: boolean;
 };
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 // La última apariencia que mandó HL: si un día no contesta, el sitio no cambia de aspecto.
@@ -105,7 +107,7 @@ export async function datosDeHl(): Promise<DeHl> {
 		envios?: Partial<Envios>;
 		cuotas?: unknown;
 		apariencia?: unknown;
-		cuentas?: { disponible?: unknown };
+		cuentas?: { disponible?: unknown; datos?: unknown };
 		contacto?: unknown;
 	}>('/api/tienda/pedidos');
 	const e = r.status === 200 ? r.cuerpo?.envios : null;
@@ -133,7 +135,8 @@ export async function datosDeHl(): Promise<DeHl> {
 		r.status === 200
 			? (ultimoContacto = leerContacto(r.cuerpo?.contacto))
 			: (ultimoContacto ?? SIN_CONTACTO);
-	const valor = { envios, cuotas, apariencia, cuentas, contacto };
+	const datosCuenta = r.status === 200 && r.cuerpo?.cuentas?.datos === true;
+	const valor = { envios, cuotas, apariencia, cuentas, contacto, datosCuenta };
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
 	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };
 	return valor;

@@ -6,7 +6,7 @@ import type { LayoutServerLoad } from './$types';
 export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) => {
 	// El navegador vuelve a pedirlo (`invalidate`) cuando lo que tiene quedó viejo: ver +layout.svelte.
 	depends('tienda:catalogo');
-	const [{ catalogo, resumen }, { envios, cuotas, apariencia, cuentas, contacto }] =
+	const [{ catalogo, resumen }, { envios, cuotas, apariencia, cuentas, contacto, datosCuenta }] =
 		await Promise.all([leerVigente(), datosDeHl()]);
 	// Para que `hooks.server.ts` conteste 503: la página se dibuja igual, con el aviso.
 	locals.catalogoCaido = catalogo.caido;
@@ -28,6 +28,8 @@ export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) 
 		apariencia,
 		cuentas,
 		contacto,
+		// Direcciones guardadas y factura con CUIT (HL con la migración de la etapa 3).
+		datosCuenta,
 		cliente: clienteDeCookies(cookies, url),
 		ahora: Date.now()
 	};

@@ -250,6 +250,16 @@
 						{#snippet icon()}<Icon name="id-card" size={16} />{/snippet}
 						Mis datos
 					</MenuItem>
+					{#if page.data.datosCuenta}
+						<MenuItem href="/cuenta/direcciones">
+							{#snippet icon()}<Icon name="map-pin" size={16} />{/snippet}
+							Mis direcciones
+						</MenuItem>
+						<MenuItem href="/cuenta/facturacion">
+							{#snippet icon()}<Icon name="receipt" size={16} />{/snippet}
+							Facturación
+						</MenuItem>
+					{/if}
 					<MenuSeparator />
 					<MenuItem onselect={() => formSalir?.requestSubmit()}>
 						{#snippet icon()}<Icon name="log-out" size={16} />{/snippet}
