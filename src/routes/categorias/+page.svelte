@@ -6,8 +6,10 @@
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout
 
-	const deCategoria = (slug: string) => catalogo.visibles.filter((p) => p.categoria === slug);
-	const deSub = (cat: string, sub: string) => deCategoria(cat).filter((p) => p.sub === sub).length;
+	// Las cantidades vienen contadas del servidor (el resumen que pone el layout): esta página no
+	// necesita ningún producto.
+	const deCategoria = (slug: string) => catalogo.cuantosPorCategoria.get(slug) ?? 0;
+	const deSub = (cat: string, sub: string) => catalogo.cuantosPorSub.get(`${cat}/${sub}`) ?? 0;
 </script>
 
 <svelte:head><title>Todas las categorías — Herramientas Litoral</title></svelte:head>
@@ -22,7 +24,7 @@
 	<div>
 		<h1 class="ts type-heading-32">Todas las categorías</h1>
 		<p class="ts type-copy-14 color-subtle">
-			{productosTexto(catalogo.visibles.length)} en {catalogo.categoriasVisibles.length}
+			{productosTexto(catalogo.total)} en {catalogo.categoriasVisibles.length}
 			{catalogo.categoriasVisibles.length === 1 ? 'categoría' : 'categorías'}.
 		</p>
 	</div>
@@ -44,7 +46,7 @@
 							<span class="ts flex flex-col flex-1 min-w-0">
 								<span class="ts type-heading-16">{c.nombre}</span>
 								<span class="ts type-copy-14 color-subtle">
-									{productosTexto(deCategoria(c.slug).length)}
+									{productosTexto(deCategoria(c.slug))}
 								</span>
 							</span>
 							<Icon name="arrow-right" size={18} />

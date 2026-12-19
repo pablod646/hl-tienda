@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Badge, Button, Card, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
+	import CarritoCargando from '$lib/components/CarritoCargando.svelte';
 	import OfertaTerminada from '$lib/components/OfertaTerminada.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
 	import { carrito } from '$lib/carrito.svelte';
@@ -19,7 +20,9 @@
 <div class="ts flex flex-col gap-base">
 	<h1 class="ts type-heading-32">Tu carrito</h1>
 
-	{#if carrito.lineas.length === 0}
+	{#if carrito.cargando}
+		<CarritoCargando />
+	{:else if carrito.lineas.length === 0}
 		<EmptyState
 			icon="shopping-cart"
 			title="Tu carrito está vacío"

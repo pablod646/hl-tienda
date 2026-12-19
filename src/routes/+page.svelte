@@ -21,12 +21,18 @@
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
 	import { movimientoReducido } from '$lib/movimiento.svelte';
+	import { leerSlugs } from '$lib/busqueda';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { vistos } from '$lib/vistos.svelte';
 	import { slidesPara, type SlidePortada } from '$lib/portada';
 	import { MediaQuery } from 'svelte/reactivity';
 
 	let { data } = $props();
+	// Los productos de las tiras los trae el servidor, ya elegidos: se suman a lo que el navegador
+	// conoce antes de dibujar nada, y de nuevo si cambian.
+	// svelte-ignore state_referenced_locally
+	catalogo.sumar(data.productos);
+	$effect.pre(() => catalogo.sumar(data.productos));
 	// Un carrusel por tamaño de pantalla: así cada uno cuenta (en sus puntos) sólo los suyos.
 	let slidesCelular = $derived(slidesPara(data.slides, 'celular'));
 	let slidesEscritorio = $derived(slidesPara(data.slides, 'escritorio'));
@@ -54,27 +60,33 @@
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout, truck, store, landmark, credit-card, layers
 
-	let normales = $derived(catalogo.visibles.filter((p) => !p.outlet && !p.liquidacion));
-	// Las que terminan antes, primero.
-	let ofertas = $derived(
-		normales
-			.filter((p) => pctOferta(p))
-			.sort((a, b) => (a.oferta?.hasta ?? '').localeCompare(b.oferta?.hasta ?? ''))
-			.slice(0, 8)
-	);
-	// El servidor manda el catálogo del más nuevo al más viejo.
-	let nuevos = $derived(normales.slice(0, 8));
-	let mayoristas = $derived(normales.filter((p) => p.niveles?.length).slice(0, 4));
-	let outlet = $derived(catalogo.visibles.filter((p) => p.outlet || p.liquidacion).slice(0, 4));
+	// Las tiras las arma el servidor (`tirasDeInicio`): las ofertas que terminan antes primero,
+	// lo más nuevo, lo que tiene precio por cantidad y el outlet. Acá sólo se dibujan; una oferta
+	// que terminó con la página abierta sale sola de su tira.
+	const deLaTira = (slugs: string[] | undefined) =>
+		catalogo.deSlugs(slugs).filter((p) => p.stock > 0);
+	let ofertas = $derived(deLaTira(data.tiras?.ofertas).filter((p) => pctOferta(p)));
+	let nuevos = $derived(deLaTira(data.tiras?.nuevos));
+	let mayoristas = $derived(deLaTira(data.tiras?.mayoristas));
+	let outlet = $derived(deLaTira(data.tiras?.outlet));
 
-	// Vistos: se leen recién en el navegador; los que ya no se venden no se muestran.
+	// Vistos: se leen recién en el navegador, que es el único que sabe cuáles son, y sus productos
+	// se le piden al servidor; los que ya no se venden no se muestran.
 	$effect(() => vistos.cargar());
-	let vistosLista = $derived(
-		vistos.slugs
-			.map((s) => catalogo.visibles.find((p) => p.slug === s))
-			.filter((p): p is Producto => !!p)
-			.slice(0, 4)
-	);
+	$effect(() => {
+		const slugs = leerSlugs(vistos.slugs.join(','));
+		if (!slugs.length) return;
+		let vigente = true;
+		fetch(`/api/productos?slugs=${slugs.map(encodeURIComponent).join(',')}`)
+			.then((r) => (r.ok ? r.json() : null))
+			.then((r) => vigente && catalogo.sumar(r?.productos))
+			// Sin respuesta, la sección no aparece: no es algo que haya que avisar.
+			.catch(() => {});
+		return () => {
+			vigente = false;
+		};
+	});
+	let vistosLista = $derived(deLaTira(vistos.slugs).slice(0, 4));
 
 	const pct = (n: number) => n.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
@@ -109,7 +121,7 @@
 				titulo: `Hasta ${catalogo.maxCuotas.cuotas} cuotas fijas`,
 				detalle: 'Con tarjeta de crédito, por Mercado Pago'
 			});
-		if (normales.some((p) => p.niveles?.length))
+		if (data.hayMayoristas)
 			b.push({
 				icono: 'layers',
 				titulo: 'Precio mayorista',
@@ -238,7 +250,7 @@
 			</CarouselSlide>
 		{/each}
 	</Carousel>
-	{#if catalogo.visibles.length > 0}
+	{#if catalogo.total > 0}
 		{@render beneficiosGrid(true)}
 	{/if}
 {/snippet}
@@ -299,7 +311,7 @@
 						<h1 id="t-portada" class="ts type-heading-24 md:type-heading-40 lg:type-heading-48">
 							Herramientas para trabajar, al mejor precio
 						</h1>
-						{#if catalogo.visibles.length > 0}
+						{#if catalogo.total > 0}
 							<p class="ts type-copy-16 color-subtle max-md:hidden">
 								Marcas reconocidas, precio que baja por cantidad y garantía oficial con factura en
 								cada compra.
@@ -314,7 +326,7 @@
 							</div>
 						{/if}
 					</div>
-					{#if catalogo.visibles.length > 0}
+					{#if catalogo.total > 0}
 						<!-- Son texto: no se tocan ni llevan a ningún lado. -->
 						{@render beneficiosGrid()}
 					{/if}
@@ -345,7 +357,7 @@
 		</div>
 	{/if}
 
-	{#if catalogo.visibles.length === 0}
+	{#if catalogo.total === 0}
 		<EmptyState
 			icon="package"
 			title="Estamos cargando el catálogo"

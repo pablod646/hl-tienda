@@ -65,6 +65,11 @@ export type Producto = {
 	/** Outlet de producto sano: se liquida, mismo stock de siempre. */
 	liquidacion?: boolean;
 	vendidos: number;
+	/**
+	 * Llegó sin lo pesado (descripción, ficha técnica y videos): alcanza para una tarjeta, el
+	 * carrito o un listado. La ficha pide el producto completo.
+	 */
+	resumido?: boolean;
 };
 
 export type Categoria = {

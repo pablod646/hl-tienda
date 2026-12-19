@@ -9,6 +9,7 @@ import { env } from '$env/dynamic/private';
 export const hlConfigurado = () => !!env.HL_URL && !!env.TIENDA_CLAVE;
 
 import { leerApariencia, type Apariencia } from '$lib/apariencia';
+import { leerContacto, SIN_CONTACTO, type Contacto } from '$lib/contacto';
 import type { OpcionCuotas } from '$lib/precio';
 
 export async function hl<T = any>(
@@ -71,12 +72,16 @@ export type DeHl = {
 	apariencia: Apariencia;
 	/** Si se pueden crear cuentas y entrar (HL tiene que poder mandar mails). */
 	cuentas: boolean;
+	/** WhatsApp y mail de la tienda (se cargan en HL). Lo que falta viene en null. */
+	contacto: Contacto;
 	/** Si HL ya guarda direcciones y toma la factura con CUIT (si no, el pago no los ofrece). */
 	datosCuenta: boolean;
 };
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 // La última apariencia que mandó HL: si un día no contesta, el sitio no cambia de aspecto.
 let ultimaApariencia: Apariencia | null = null;
+// Lo mismo con el contacto: que no desaparezca del pie por un fallo de un momento.
+let ultimoContacto: Contacto | null = null;
 
 /**
  * Si HL hace envíos hoy (tiene conectado un transportista) y desde qué monto de productos
@@ -103,6 +108,7 @@ export async function datosDeHl(): Promise<DeHl> {
 		cuotas?: unknown;
 		apariencia?: unknown;
 		cuentas?: { disponible?: unknown; datos?: unknown };
+		contacto?: unknown;
 	}>('/api/tienda/pedidos');
 	const e = r.status === 200 ? r.cuerpo?.envios : null;
 	const envios: Envios = e
@@ -124,8 +130,13 @@ export async function datosDeHl(): Promise<DeHl> {
 			: (ultimaApariencia ?? leerApariencia(null));
 	// Un HL anterior no lo manda: sin cuentas.
 	const cuentas = r.status === 200 && r.cuerpo?.cuentas?.disponible === true;
+	// Un HL anterior no lo manda: sin contacto. Si no contesta, el último que mandó.
+	const contacto =
+		r.status === 200
+			? (ultimoContacto = leerContacto(r.cuerpo?.contacto))
+			: (ultimoContacto ?? SIN_CONTACTO);
 	const datosCuenta = r.status === 200 && r.cuerpo?.cuentas?.datos === true;
-	const valor = { envios, cuotas, apariencia, cuentas, datosCuenta };
+	const valor = { envios, cuotas, apariencia, cuentas, contacto, datosCuenta };
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
 	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };
 	return valor;

@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { leerAyuda, PAGINAS_AYUDA } from '$lib/server/ayuda';
 import { leerCatalogo } from '$lib/server/catalogo';
 import { rutaCategoria, sitioUrl } from '$lib/sitio';
 import type { RequestHandler } from './$types';
@@ -6,7 +7,7 @@ import type { RequestHandler } from './$types';
 const xml = (s: string) =>
 	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// El mapa del sitio para Google: inicio, categorías y cada producto publicado. Sale del mismo
+// El mapa del sitio para Google: inicio, categorías, ayuda y cada producto publicado. Sale del mismo
 // catálogo que muestra el sitio, así que una publicación nueva entra sola. Sin dominio
 // definitivo, o con los productos de ejemplo, no hay mapa.
 export const GET: RequestHandler = async () => {
@@ -21,10 +22,15 @@ export const GET: RequestHandler = async () => {
 	const hay = (cat: string, sub?: string) =>
 		conStock.some((p) => p.categoria === cat && (!sub || p.sub === sub));
 
+	// Las páginas de ayuda que HL tiene escritas hoy (sin texto contestan un error: no se mandan).
+	const ayuda = await leerAyuda();
+
 	const rutas = [
 		'/',
 		'/categorias',
 		'/buscar',
+		...PAGINAS_AYUDA.filter((p) => ayuda?.paginas[p]).map((p) => `/ayuda/${p}`),
+		'/arrepentimiento',
 		...categorias.flatMap((c) =>
 			hay(c.slug)
 				? [

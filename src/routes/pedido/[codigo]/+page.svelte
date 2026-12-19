@@ -7,6 +7,7 @@
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
 	import { etiquetaEstado } from '$lib/estadoPedido';
+	import Contacto from '$lib/components/Contacto.svelte';
 
 	let { data } = $props();
 	let p = $derived(data.pedido);
@@ -305,6 +306,19 @@
 	<p class="ts type-copy-14 color-subtle">
 		Guardá la dirección de esta página: es el comprobante de tu pedido, a nombre de {p.nombre}.
 	</p>
+
+	<Contacto
+		titulo="¿Algún problema con tu pedido?"
+		mensaje={`Hola, les escribo por el pedido N° ${p.numero}`}
+	/>
+
+	{#if p.estado === 'pagado' || p.estado === 'entregado'}
+		<p class="ts type-copy-14">
+			<Link href={`/arrepentimiento?pedido=${encodeURIComponent(p.numero)}`} variant="subtle">
+				Arrepentirme de esta compra
+			</Link>
+		</p>
+	{/if}
 </div>
 
 <style>

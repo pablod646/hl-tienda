@@ -52,17 +52,13 @@
 	</ul>
 
 	<h2 class="ts type-heading-20">Arrepentimiento, cambios y garantía</h2>
-	<ul class="ts type-copy-16">
-		<li>
-			Tenés 10 días corridos desde que recibís el producto para arrepentirte de la compra, sin dar
-			motivos (Ley 24.240 de Defensa del Consumidor). Para hacerlo, respondé el mail de tu pedido.
-			El producto tiene que volver en las mismas condiciones en que lo recibiste.
-		</li>
-		<li>
-			Los productos tienen la garantía legal y, cuando corresponde, la del fabricante. Si un
-			producto falla, respondé el mail de tu pedido y te decimos cómo seguir.
-		</li>
-	</ul>
+	<p class="ts type-copy-16">
+		Cómo funciona cada cosa está en las páginas de ayuda:
+		<a href="/ayuda/envios">Envíos y retiro en el local</a>,
+		<a href="/ayuda/cambios">Cambios y devoluciones</a> y
+		<a href="/ayuda/garantia">Garantía</a>. Si te arrepentiste de una compra, pedí la devolución con
+		el <a href="/arrepentimiento">Botón de arrepentimiento</a>.
+	</p>
 
 	<h2 class="ts type-heading-20">Tu cuenta</h2>
 	<ul class="ts type-copy-16">

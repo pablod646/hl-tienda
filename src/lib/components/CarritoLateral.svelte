@@ -1,6 +1,7 @@
 <script lang="ts">
 	// El carrito se abre como panel lateral al agregar: se ve qué entró sin salir de la página.
 	import { Button, Drawer, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
+	import CarritoCargando from '$lib/components/CarritoCargando.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes } from '$lib/catalogo.svelte';
 	import { formatPrecio } from '$lib/precio';
@@ -14,6 +15,8 @@
 			title="Tu carrito sigue guardado"
 			description="Lo que agregaste aparece apenas vuelva la tienda."
 		/>
+	{:else if carrito.cargando}
+		<CarritoCargando />
 	{:else if carrito.lineas.length === 0}
 		<EmptyState
 			icon="shopping-cart"
@@ -78,7 +81,7 @@
 	{/if}
 
 	{#snippet footer()}
-		{#if carrito.lineas.length > 0}
+		{#if carrito.lineas.length > 0 && !carrito.cargando}
 			<div class="ts flex flex-col gap-half w-full">
 				<div class="ts flex items-center justify-between">
 					<span class="ts type-copy-14 color-subtle">Subtotal</span>

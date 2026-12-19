@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CarritoCargando from '$lib/components/CarritoCargando.svelte';
 	import OfertaTerminada from '$lib/components/OfertaTerminada.svelte';
 	// Compra en una sola página, por pasos: datos → entrega → pago. Se compra como invitado o con
 	// la sesión iniciada (precompleta datos, facturación y direcciones guardadas, y el mail es el de
@@ -298,6 +299,10 @@
 	let subidasVistas = $state(0);
 	let faltaVerSubida = $derived(carrito.subieron.length > subidasVistas);
 
+	// Lo que cambió (stock, precio, una publicación): se vuelve a leer lo de la página y los
+	// productos del carrito, que no son de ninguna página.
+	const releer = () => Promise.all([invalidateAll(), carrito.actualizar(true)]);
+
 	async function confirmar() {
 		enviando = true;
 		aviso = null;
@@ -369,13 +374,13 @@
 					texto: faltan.join(' · ') + '. Ajustá el carrito y volvé a confirmar.',
 					carrito: true
 				};
-				await invalidateAll();
+				await releer();
 			} else if (r?.motivo === 'precio') {
 				aviso = {
 					titulo: 'Cambió un precio mientras comprabas',
 					texto: `El total ahora es ${formatPrecio(r.total)}. Revisá el resumen y volvé a confirmar.`
 				};
-				await invalidateAll();
+				await releer();
 				// Si lo que cambió es el envío, se vuelve a cotizar.
 				if (entrega !== 'retiro' && destinoCotizar)
 					cot.pedir(JSON.parse(items), entrega, JSON.parse(destinoCotizar));
@@ -386,7 +391,7 @@
 					titulo: 'Revisá la entrega',
 					texto: r.errores ? Object.values(r.errores).join(' ') : r.mensaje
 				};
-				await invalidateAll();
+				await releer();
 			} else if (r?.motivo === 'datos') {
 				paso = 0;
 				intento = true;
@@ -404,7 +409,7 @@
 					texto: r?.mensaje ?? 'Probá de nuevo en un momento.',
 					carrito: r?.motivo === 'publicacion'
 				};
-				if (r?.motivo === 'medio' || r?.motivo === 'publicacion') await invalidateAll();
+				if (r?.motivo === 'medio' || r?.motivo === 'publicacion') await releer();
 			}
 		} catch {
 			aviso = {
@@ -426,7 +431,9 @@
 
 <svelte:head><title>Finalizar compra — Herramientas Litoral</title></svelte:head>
 
-{#if carrito.lineas.length === 0}
+{#if carrito.cargando}
+	<CarritoCargando />
+{:else if carrito.lineas.length === 0}
 	<EmptyState
 		icon="shopping-cart"
 		title="No hay nada para comprar"

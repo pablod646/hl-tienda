@@ -1,14 +1,19 @@
 import { error } from '@sveltejs/kit';
-import { leerCatalogo } from '$lib/server/catalogo';
+import { relacionadosDe } from '$lib/busqueda';
+import { leerVigente, paraMandar } from '$lib/server/busqueda';
 import type { PageServerLoad } from './$types';
 
-// Un producto que no existe (o que se pausó) tiene que contestar 404 de verdad: una página
+// La ficha trae ESE producto completo (con su descripción, su ficha técnica y sus videos) y sus
+// relacionados, resumidos. También si no tiene stock: quien entra directo la ve como pausada.
+//
+// Un producto que no existe (o que se despublicó) tiene que contestar 404 de verdad: una página
 // «no encontramos ese producto» con 200 la toma Google como una página válida y vacía.
 export const load: PageServerLoad = async ({ params, depends }) => {
 	depends('tienda:catalogo');
-	const { productos, caido } = await leerCatalogo();
+	const v = await leerVigente();
 	// Sin catálogo no se sabe si existe: el layout muestra el aviso y la respuesta es un 503.
-	if (caido) return;
-	if (!productos.some((p) => p.slug === params.slug))
-		throw error(404, 'Este producto ya no está disponible.');
+	if (v.caido) return { sinDatos: true as const };
+	const producto = v.porSlug.get(params.slug);
+	if (!producto) throw error(404, 'Este producto ya no está disponible.');
+	return { producto, relacionados: paraMandar(v, relacionadosDe(v.visibles, producto)) };
 };
