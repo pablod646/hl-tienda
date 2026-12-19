@@ -16,7 +16,7 @@
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { formatPrecio } from '$lib/precio';
-	import { buscar, marcaYModelo } from '$lib/sku';
+	import { marcaYModelo } from '$lib/sku';
 	import MenuCategorias from './MenuCategorias.svelte';
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout
@@ -80,7 +80,7 @@
 		}
 	}
 
-	// El buscador es un Combobox del DS: lo que se escribe filtra (lo filtramos nosotros, con la
+	// El buscador es un Combobox del DS: lo que se escribe filtra (lo filtra el servidor, con la
 	// misma búsqueda de /buscar) y cada opción es una dirección. La primera es siempre «Buscar …»:
 	// el Combobox deja marcada la primera al escribir, así que Enter busca lo escrito.
 	let consulta = $state(page.url.searchParams.get('q') ?? '');
@@ -89,9 +89,47 @@
 	let campo = $state<HTMLInputElement | null>(null);
 	const urlBusqueda = (t: string) => `/buscar?q=${encodeURIComponent(t.trim())}`;
 
-	let sugeridos = $derived(
-		consulta.trim().length >= 2 ? buscar(catalogo.visibles, consulta).slice(0, 5) : []
-	);
+	// Los productos sugeridos se le piden al servidor (el navegador no tiene el catálogo), con una
+	// pausa corta al escribir. Una respuesta que llega tarde, de algo que ya no es lo escrito, se
+	// descarta. Mientras llega la nueva queda a la vista la anterior: la lista no parpadea.
+	const PAUSA_MS = 150;
+	const yaPedidas = new Map<string, string[]>();
+	let respondido = $state<{ q: string; slugs: string[] } | null>(null);
+	let escrito = $derived(consulta.trim());
+	$effect(() => {
+		const q = escrito;
+		if (q.length < 2) {
+			respondido = null;
+			return;
+		}
+		const sabidos = yaPedidas.get(q.toLowerCase());
+		if (sabidos) {
+			respondido = { q, slugs: sabidos };
+			return;
+		}
+		let vigente = true;
+		const t = setTimeout(async () => {
+			try {
+				const res = await fetch(`/api/sugerir?q=${encodeURIComponent(q)}`);
+				const r = res.ok ? await res.json() : null;
+				if (!vigente || !Array.isArray(r?.productos)) return;
+				catalogo.sumar(r.productos);
+				const slugs = (r.productos as { slug: string }[]).map((p) => p.slug);
+				if (yaPedidas.size > 50) yaPedidas.clear();
+				yaPedidas.set(q.toLowerCase(), slugs);
+				respondido = { q, slugs };
+			} catch {
+				// Sin respuesta no hay sugerencias: «Buscar …» sigue llevando a los resultados.
+			}
+		}, PAUSA_MS);
+		return () => {
+			vigente = false;
+			clearTimeout(t);
+		};
+	});
+	/** Todavía no llegó la respuesta para lo que está escrito. */
+	let esperando = $derived(escrito.length >= 2 && respondido?.q !== escrito);
+	let sugeridos = $derived(escrito.length >= 2 ? catalogo.deSlugs(respondido?.slugs) : []);
 	let categoriasSugeridas = $derived(
 		consulta.trim().length >= 2
 			? catalogo.categoriasVisibles.filter((c) =>
@@ -107,10 +145,11 @@
 						value: urlBusqueda(consulta),
 						label: `Buscar «${consulta.trim()}»`,
 						icon: 'search',
-						// Sin catálogo no se dice que no hay: quizás está.
+						// Sin catálogo, o mientras llega la respuesta, no se dice que no hay: quizás está.
 						description:
 							consulta.trim().length >= 2 &&
 							!catalogo.caido &&
+							!esperando &&
 							!sugeridos.length &&
 							!categoriasSugeridas.length
 								? 'Sin sugerencias. Probá con la marca o el modelo.'
@@ -226,13 +265,13 @@
 			{/if}
 			<Button
 				variant="secondary"
-				aria-label={catalogo.caido ? 'Carrito' : `Carrito, ${productosTexto(carrito.unidades)}`}
+				aria-label={catalogo.caido ? 'Carrito' : `Carrito, ${productosTexto(carrito.contador)}`}
 				onclick={() => (carrito.abierto = true)}
 			>
 				{#snippet prefix()}<Icon name="shopping-cart" size={18} />{/snippet}
 				<span class="hl-carrito-texto">Carrito</span>
-				{#if carrito.unidades > 0}
-					<Badge variant="danger" fill="solid" size="sm">{carrito.unidades}</Badge>
+				{#if carrito.contador > 0}
+					<Badge variant="danger" fill="solid" size="sm">{carrito.contador}</Badge>
 				{/if}
 			</Button>
 		</div>

@@ -20,7 +20,9 @@
 	// escribe: declarado después, el efecto corre primero y falla (la página quedaba en blanco).
 	let leido = Date.now();
 
-	// El catálogo lo trae el servidor: se pone antes de dibujar nada, y de nuevo si cambia.
+	// Lo que el sitio entero sabe del catálogo (categorías, cuántos productos hay en cada una, si
+	// hay ofertas…) lo trae el servidor: se pone antes de dibujar nada, y de nuevo si cambia. Los
+	// productos los trae cada página, sólo los que muestra, y los suma (`catalogo.sumar`).
 	// svelte-ignore state_referenced_locally
 	catalogo.poner(data);
 	$effect.pre(() => {
@@ -31,12 +33,14 @@
 	// El catálogo (stock, precios, publicaciones) se carga al abrir el sitio y SvelteKit no lo vuelve
 	// a pedir al pasar de una página a otra: una publicación que volvió a tener stock seguía
 	// pausada hasta recargar. Se relee al navegar y al volver a la pestaña, si tiene más de un
-	// minuto (lo mismo que lo guarda el servidor: antes sería el mismo).
+	// minuto (lo mismo que lo guarda el servidor: antes sería el mismo). Los productos del carrito
+	// no son de ninguna página: los vuelve a pedir el carrito.
 	const VIEJO_MS = 60_000;
 	function releerSiViejo() {
 		if (Date.now() - leido > VIEJO_MS) {
 			leido = Date.now();
 			invalidate('tienda:catalogo');
+			void carrito.actualizar();
 		}
 	}
 	afterNavigate(releerSiViejo);
@@ -50,7 +54,9 @@
 
 	// Sin catálogo (la base no contestó) cada página muestra el aviso en lugar de su contenido,
 	// salvo la de un pedido, que no lo necesita. «Ver mi pedido» sólo si hay uno en curso.
-	let caido = $derived(catalogo.caido && !sinCatalogo(page.url.pathname));
+	// `sinDatos`: la página necesitaba productos del servidor y no los hay (la base dejó de
+	// contestar con el sitio abierto: el encabezado y el carrito siguen con lo que tenían).
+	let caido = $derived((catalogo.caido || !!page.data.sinDatos) && !sinCatalogo(page.url.pathname));
 	let pedidoEnCurso = $state<string | null>(null);
 	$effect(() => {
 		if (!caido) return;
@@ -63,7 +69,8 @@
 	async function reintentarCatalogo() {
 		leido = Date.now();
 		await invalidate('tienda:catalogo');
-		return !catalogo.caido;
+		void carrito.actualizar();
+		return !catalogo.caido && !page.data.sinDatos;
 	}
 	// WhatsApp y mail de la tienda (se cargan en HL): la columna del pie sólo aparece si hay alguno.
 	let contacto = $derived(leerContacto(data.contacto));

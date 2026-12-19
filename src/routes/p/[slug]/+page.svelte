@@ -40,6 +40,15 @@
 	import { skuPublico } from '$lib/sku';
 	import { jsonLd, origenDe, rutaCategoria } from '$lib/sitio';
 
+	let { data } = $props();
+	// El servidor manda este producto completo y sus relacionados: se suman a lo que el navegador
+	// conoce antes de dibujar nada, y de nuevo si cambian. Se lee de `catalogo` para que el precio
+	// vuelva solo al normal cuando termina la oferta.
+	const traidos = () => [...(data.producto ? [data.producto] : []), ...(data.relacionados ?? [])];
+	// svelte-ignore state_referenced_locally
+	catalogo.sumar(traidos());
+	$effect.pre(() => catalogo.sumar(traidos()));
+
 	let p = $derived(catalogo.porSlug(page.params.slug ?? ''));
 
 	let cantidad = $state(1);
@@ -70,11 +79,12 @@
 	let proximo = $derived(p ? proximoNivel(p, cantidad) : null);
 	let nivelActivo = $derived(niveles.filter((n) => cantidad >= n.desde).at(-1));
 	let gratis = $derived(catalogo.envioGratisDesde > 0 && total >= catalogo.envioGratisDesde);
+	// Los elige el servidor: otros de la misma categoría que se estén vendiendo.
 	let relacionados = $derived(
 		p
-			? catalogo.visibles
-					.filter((x) => x.categoria === p.categoria && x.slug !== p.slug)
-					.slice(0, 4)
+			? catalogo
+					.deSlugs(data.relacionados?.map((r) => r.slug))
+					.filter((x) => x.stock > 0 && x.slug !== p.slug)
 			: []
 	);
 	// ─── Para compartir y para Google ───

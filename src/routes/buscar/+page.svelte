@@ -1,8 +1,11 @@
 <script lang="ts">
 	// Listado y resultados de búsqueda. Los filtros viven en la URL: se puede compartir el enlace
 	// y el botón Atrás del navegador deshace el último filtro.
-	import { browser } from '$app/environment';
-	import { goto } from '$app/navigation';
+	//
+	// Buscar, filtrar, ordenar y contar las opciones de cada filtro lo hace el servidor del sitio
+	// (`$lib/busqueda`, sobre el catálogo que tiene en memoria): acá llegan los productos de a
+	// tandas, cuántos hay en total y las cantidades de los filtros.
+	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
 		Breadcrumbs,
@@ -21,15 +24,22 @@
 		Tag
 	} from '@taishods/ui';
 	import ProductoCardDiferida from '$lib/components/ProductoCardDiferida.svelte';
+	import ProductoCardEsqueleto from '$lib/components/ProductoCardEsqueleto.svelte';
 	import type { Snapshot } from './$types';
+	import {
+		COOKIE_ORDEN,
+		leerFiltros,
+		TANDA,
+		TANDA_MAXIMA,
+		type Beneficio,
+		type DatosFiltros
+	} from '$lib/busqueda';
 	import { catalogo } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
 	import {
-		entraEnRango,
 		escribirCampo,
 		escribirRango,
 		leerCampo,
-		leerRango,
 		manijas,
 		paradasDePrecio,
 		rangoDeCampos,
@@ -37,9 +47,15 @@
 		textoRango,
 		type RangoPrecio
 	} from '$lib/filtroPrecio';
-	import { formatPrecio, pctOferta } from '$lib/precio';
+	import { formatPrecio } from '$lib/precio';
 	import { origenDe, rutaCategoria } from '$lib/sitio';
-	import { buscar } from '$lib/sku';
+
+	let { data } = $props();
+	// La primera tanda viene con la página: se suma a lo que el navegador conoce antes de dibujar
+	// nada, y de nuevo si cambia (otro filtro, otro orden, o el catálogo releído).
+	// svelte-ignore state_referenced_locally
+	catalogo.sumar(data.productos);
+	$effect.pre(() => catalogo.sumar(data.productos));
 
 	const ORDENES = [
 		{ value: 'relevancia', label: 'Más relevantes' },
@@ -49,26 +65,30 @@
 	];
 
 	let sp = $derived(page.url.searchParams);
-	let q = $derived(sp.get('q') ?? '');
-	let cat = $derived(sp.get('cat') ?? '');
+	let elegido = $derived(leerFiltros(sp));
+	let q = $derived(elegido.q);
+	let cat = $derived(elegido.cat);
 	/** Las subcategorías elegidas (de la categoría elegida): se suman, como las marcas. */
-	let subs = $derived(cat ? sp.getAll('sub') : []);
+	let subs = $derived(elegido.subs);
 	/** La única subcategoría elegida, para el título y la dirección que indexa Google. */
 	let sub = $derived(subs.length === 1 ? subs[0] : '');
-	let marcas = $derived(sp.getAll('marca'));
-	let rango = $derived(leerRango(sp.get('precio') ?? ''));
+	let marcas = $derived(elegido.marcas);
+	let rango = $derived(elegido.rango);
 	// El orden elegido acompaña la visita: los enlaces de categoría del encabezado, del menú o de la
-	// ficha llevan a /buscar sin él. Se recuerda en la sesión y se usa cuando la dirección no trae
-	// uno (la dirección no cambia: lo que se comparte y lo que indexa Google siguen igual).
-	const CLAVE_ORDEN = 'hl.orden';
-	let ordenRecordado = $state(browser ? sessionStorage.getItem(CLAVE_ORDEN) : null);
-	let orden = $derived(sp.get('orden') ?? ordenRecordado ?? 'relevancia');
+	// ficha llevan a /buscar sin él. Se recuerda en una cookie de sesión (el servidor, que es quien
+	// ordena, tiene que verlo) y se usa cuando la dirección no trae uno (la dirección no cambia: lo
+	// que se comparte y lo que indexa Google siguen igual). El que vale lo dice el servidor.
+	let orden = $derived(data.orden ?? 'relevancia');
 	const elegirOrden = (v: string) => {
-		ordenRecordado = v;
-		sessionStorage.setItem(CLAVE_ORDEN, v);
-		poner('orden', v === 'relevancia' ? null : v);
+		document.cookie = `${COOKIE_ORDEN}=${encodeURIComponent(v)}; path=/; SameSite=Lax`;
+		const nuevo = new URLSearchParams(sp);
+		if (v === 'relevancia') nuevo.delete('orden');
+		else nuevo.set('orden', v);
+		// Si la dirección queda igual (ya no traía orden), sólo cambió lo recordado: se relee.
+		if (nuevo.toString() === sp.toString()) invalidate('tienda:orden');
+		else goto(`/buscar?${nuevo}`, { keepFocus: true, noScroll: true });
 	};
-	const marca = (clave: string) => sp.get(clave) === '1';
+	const marca = (clave: Beneficio) => elegido[clave];
 
 	function cambiar(fn: (p: URLSearchParams) => void, replaceState = false) {
 		const nuevo = new URLSearchParams(sp);
@@ -89,41 +109,22 @@
 
 	// El envío gratis lo define HL; con 0 no hay, y el filtro no se ofrece.
 	let gratisDesde = $derived(catalogo.envioGratisDesde);
-	let base = $derived(buscar(catalogo.visibles, q));
-	// Los beneficios: cada uno, qué productos cumple.
-	const BENEFICIOS = {
-		ofertas: (p: Producto) => pctOferta(p) !== null,
-		mayorista: (p: Producto) => (p.niveles?.length ?? 0) > 0,
-		gratis: (p: Producto) => !gratisDesde || p.precio >= gratisDesde,
-		outlet: (p: Producto) => !!p.outlet || !!p.liquidacion
-	};
-	type Beneficio = keyof typeof BENEFICIOS;
-	type Grupo = 'categoria' | 'sub' | 'marca' | 'precio' | Beneficio;
-	/** Si pasa los filtros puestos. `sin`: el filtro que no se mira, para contar sus opciones. */
-	const pasa = (p: Producto, sin?: Grupo) =>
-		(sin === 'categoria' || !cat || p.categoria === cat) &&
-		// Contar otra categoría no mira las subcategorías: elegirla las suelta.
-		(sin === 'sub' || sin === 'categoria' || subs.length === 0 || subs.includes(p.sub ?? '')) &&
-		(sin === 'marca' || marcas.length === 0 || marcas.includes(p.marca)) &&
-		(sin === 'precio' || entraEnRango(p.precio, rango)) &&
-		(Object.keys(BENEFICIOS) as Beneficio[]).every(
-			(b) => sin === b || !marca(b) || BENEFICIOS[b](p)
-		);
-
-	let resultados = $derived.by(() => {
-		const lista = base.filter((p) => pasa(p));
-		if (orden === 'menor') return [...lista].sort((a, b) => a.precio - b.precio);
-		if (orden === 'mayor') return [...lista].sort((a, b) => b.precio - a.precio);
-		if (orden === 'vendidos') return [...lista].sort((a, b) => b.vendidos - a.vendidos);
-		return lista;
-	});
+	/** Cuántos productos dan la búsqueda y los filtros puestos (no cuántos se ven). */
+	let total = $derived(data.total ?? 0);
 
 	// Cuántos productos da cada opción con los demás filtros puestos: una que da cero se ve, pero
-	// apagada (salvo la elegida, que se tiene que poder quitar).
-	let paraCategoria = $derived(base.filter((p) => pasa(p, 'categoria')));
-	let paraMarca = $derived(base.filter((p) => pasa(p, 'marca')));
-	const cuantosBeneficio = (b: Beneficio) =>
-		base.filter((p) => pasa(p, b) && BENEFICIOS[b](p)).length;
+	// apagada (salvo la elegida, que se tiene que poder quitar). Lo cuenta el servidor.
+	const SIN_FILTROS: DatosFiltros = {
+		categorias: { todas: 0, por: {} },
+		subs: {},
+		marcas: [],
+		precio: { n: 0, min: 0, max: 0, positivos: [] },
+		beneficios: { ofertas: 0, mayorista: 0, gratis: 0, outlet: 0 },
+		hayEnvioGratis: false,
+		marcasDeResultados: []
+	};
+	let cuentas = $derived(data.filtros ?? SIN_FILTROS);
+	const cuantosBeneficio = (b: Beneficio) => cuentas.beneficios[b];
 
 	// ─── Marcas ───
 	// Las que dan 0 no se muestran (salvo las elegidas). Primero las elegidas y las 8 con más
@@ -131,11 +132,7 @@
 	const TOPE_MARCAS = 8;
 	let todasLasMarcas = $state(false);
 	let buscaMarca = $state('');
-	let conteoMarcas = $derived(
-		catalogo.marcas
-			.map((m) => ({ m, n: paraMarca.filter((p) => p.marca === m).length }))
-			.filter((x) => x.n > 0 || marcas.includes(x.m))
-	);
+	let conteoMarcas = $derived(cuentas.marcas);
 	let marcasVisibles = $derived.by(() => {
 		if (todasLasMarcas) {
 			const t = buscaMarca.trim().toLowerCase();
@@ -166,20 +163,21 @@
 			catalogo.cuantosPorSub.get(`${cat}/${s.slug}`)
 		)
 	);
-	let paraSub = $derived(base.filter((p) => pasa(p, 'sub')));
 
 	// ─── Precio ───
 	// La barra y los campos Desde / Hasta muestran lo mismo: arrastrar escribe los campos y escribir
 	// mueve la manija. Se filtra al soltar la manija, con Enter o al salir del campo.
-	let preciosPosibles = $derived(base.filter((p) => pasa(p, 'precio')).map((p) => p.precio));
-	let precioMin = $derived(preciosPosibles.length ? Math.min(...preciosPosibles) : 0);
-	let precioMax = $derived(preciosPosibles.length ? Math.max(...preciosPosibles) : 0);
+	// Entre qué precios se puede elegir con los demás filtros puestos: del servidor llegan el más
+	// barato y el más caro (las puntas del slider), no la lista de precios.
+	let hayPrecios = $derived(cuentas.precio.n > 0);
+	let precioMin = $derived(cuentas.precio.min);
+	let precioMax = $derived(cuentas.precio.max);
 	/** Lo escrito en los campos: sigue a la dirección hasta que se toca. */
 	let desdeTxt = $derived(escribirCampo(rango.desde));
 	let hastaTxt = $derived(escribirCampo(rango.hasta));
 	let enCampos = $derived(rangoDeCampos(leerCampo(desdeTxt), leerCampo(hastaTxt)));
 	// Un valor escrito a mano se suma como parada: el slider sólo se detiene en sus paradas.
-	let paradas = $derived(paradasDePrecio(preciosPosibles, enCampos));
+	let paradas = $derived(paradasDePrecio(cuentas.precio.positivos, enCampos));
 	let tramo = $derived<[number, number]>(manijas(enCampos, paradas));
 	const ponerPrecio = (r: RangoPrecio) => {
 		const nuevo = escribirRango(r);
@@ -294,32 +292,72 @@
 	);
 	let seIndexa = $derived(
 		soloCategoria &&
-			resultados.length > 0 &&
+			total > 0 &&
 			(!cat || !!catalogo.categoria(cat)) &&
 			(!sub || !!catalogo.sub(cat, sub))
 	);
 	let canonica = $derived(origenDe(page.url) + (cat ? rutaCategoria(cat, sub) : '/buscar'));
 	let bajada = $derived.by(() => {
-		const de = [...new Set(resultados.map((p) => p.marca).filter(Boolean))].slice(0, 4);
-		const cuantos = `${resultados.length} ${resultados.length === 1 ? 'producto' : 'productos'}`;
+		const de = cuentas.marcasDeResultados;
+		const cuantos = `${total} ${total === 1 ? 'producto' : 'productos'}`;
 		return `${titulo} en Herramientas Litoral: ${cuantos}${de.length ? ` de ${de.join(', ')}` : ''}. Envío a todo el país, retiro en el local y precio por cantidad.`;
 	});
 
-	// Los resultados se dibujan de a tandas: la primera la arma también el servidor, y las
-	// siguientes llegan solas al acercarse al final (o con «Ver más productos»). Cambiar un
-	// filtro, el orden o la búsqueda vuelve a la primera tanda. Cuántas se veían se guarda por
-	// filtro (`clave`), así que al volver de una ficha con Atrás se cae donde se estaba.
-	const TANDA = 12;
-	let tandas = $state({ clave: '', n: TANDA });
-	let clave = $derived(page.url.search);
-	let cuantas = $derived(tandas.clave === clave ? tandas.n : TANDA);
-	let mostrados = $derived(resultados.slice(0, cuantas));
-	let quedan = $derived(resultados.length - mostrados.length);
-	const verMas = () => (tandas = { clave, n: cuantas + TANDA });
+	// Los resultados llegan de a tandas: la primera viene con la página (la arma también el
+	// servidor), y las siguientes se le piden a /api/buscar solas al acercarse al final (o con
+	// «Ver más productos»). Cambiar un filtro, el orden o la búsqueda vuelve a la primera tanda.
+	// Cuántos se veían se guarda por filtro (`clave`), así que al volver de una ficha con Atrás se
+	// cae donde se estaba: se piden de una los que faltan.
+	let clave = $derived(`${page.url.search}|${orden}`);
+	let primeros = $derived((data.productos ?? []).map((p) => p.slug));
+	/** Las tandas que se pidieron después, de este mismo listado. */
+	let siguientes = $state<{ clave: string; slugs: string[] }>({ clave: '', slugs: [] });
+	let slugs = $derived([...primeros, ...(siguientes.clave === clave ? siguientes.slugs : [])]);
+	let mostrados = $derived(catalogo.deSlugs(slugs));
+	/** Cuántos llegaron ya (lo que se pide a continuación empieza ahí). */
+	let cuantas = $derived(new Set(slugs).size);
+	let quedan = $derived(Math.max(0, total - cuantas));
+	/** Lo que se está pidiendo: mientras llega, cada producto es un esqueleto de tarjeta. */
+	let pedido = $state<{ clave: string; n: number } | null>(null);
+	let llegando = $derived(pedido?.clave === clave ? Math.min(pedido.n, quedan) : 0);
+
+	async function pedir(n: number) {
+		if (pedido?.clave === clave || n <= 0) return;
+		const de = clave;
+		const desde = cuantas;
+		const antes = siguientes.clave === de ? siguientes.slugs : [];
+		pedido = { clave: de, n };
+		try {
+			const nuevos: string[] = [];
+			// De a `TANDA_MAXIMA` como mucho: al volver a un listado largo son varias consultas.
+			while (nuevos.length < n) {
+				const p = new URLSearchParams(page.url.searchParams);
+				// El orden va siempre escrito: es el de este listado, aunque sea el recordado.
+				p.set('orden', orden);
+				p.set('desde', String(desde + nuevos.length));
+				p.set('n', String(Math.min(n - nuevos.length, TANDA_MAXIMA)));
+				const res = await fetch(`/api/buscar?${p}`);
+				const r = res.ok ? await res.json() : null;
+				// Mientras tanto se cambió un filtro: esto ya no es lo que se está mirando.
+				if (de !== clave) return;
+				if (!Array.isArray(r?.productos) || r.productos.length === 0) break;
+				catalogo.sumar(r.productos);
+				nuevos.push(...(r.productos as Producto[]).map((x) => x.slug));
+			}
+			if (nuevos.length) siguientes = { clave: de, slugs: [...antes, ...nuevos] };
+		} catch {
+			// Sin red: el botón «Ver más productos» sigue ahí para volver a intentar.
+		} finally {
+			if (pedido?.clave === de) pedido = null;
+		}
+	}
+	const verMas = () => pedir(TANDA);
 
 	export const snapshot: Snapshot<{ clave: string; n: number }> = {
 		capture: () => ({ clave, n: cuantas }),
-		restore: (v) => (tandas = v)
+		restore: (v) => {
+			if (v?.clave === clave) pedir(Math.min(v.n, total) - cuantas);
+		}
 	};
 
 	// Un marcador al pie de la grilla pide la tanda siguiente una pantalla antes de llegar.
@@ -378,20 +416,16 @@
 			size={tactil ? 'lg' : 'md'}
 			bind:value={() => cat, (v) => elegirCategoria(v || null)}
 		>
-			{@render categoria('', 'Todas', paraCategoria.length)}
+			{@render categoria('', 'Todas', cuentas.categorias.todas)}
 			{#each catalogo.categoriasVisibles as c (c.slug)}
-				{@render categoria(
-					c.slug,
-					c.nombre,
-					paraCategoria.filter((p) => p.categoria === c.slug).length
-				)}
+				{@render categoria(c.slug, c.nombre, cuentas.categorias.por[c.slug] ?? 0)}
 			{/each}
 		</RadioGroup>
 
 		{#if subsDeCat.length}
 			<CheckboxGroup label={catalogo.categoria(cat)?.nombre ?? 'Tipo'} size={tactil ? 'lg' : 'md'}>
 				{#each subsDeCat as s (s.slug)}
-					{@const n = paraSub.filter((p) => p.sub === s.slug).length}
+					{@const n = cuentas.subs[s.slug] ?? 0}
 					<Checkbox
 						label={`${s.nombre} (${n})`}
 						disabled={n === 0 && !subs.includes(s.slug)}
@@ -404,7 +438,7 @@
 
 		<div class="ts flex flex-col gap-half">
 			<p class="ts type-label-14-strong">Precio</p>
-			{#if preciosPosibles.length || escribirRango(rango)}
+			{#if hayPrecios || escribirRango(rango)}
 				{#if paradas.length >= 3}
 					<!-- El aire de los costados es para que la manija no quede contra el borde del panel. -->
 					<div class="ts px-4 pb-half">
@@ -504,9 +538,9 @@
 		<div>
 			<h1 class="ts type-heading-32">{titulo}</h1>
 			<p class="ts type-copy-14 color-subtle" aria-live="polite">
-				{resultados.length}
-				{resultados.length === 1 ? 'producto' : 'productos'}
-				{#if gratisDesde && (marca('gratis') || resultados.some((p) => p.precio >= gratisDesde))}
+				{total}
+				{total === 1 ? 'producto' : 'productos'}
+				{#if gratisDesde && (marca('gratis') || cuentas.hayEnvioGratis)}
 					· envío gratis desde {formatPrecio(gratisDesde)}
 				{/if}
 			</p>
@@ -539,7 +573,7 @@
 	<div class="ts grid grid-cols-1 md:grid-cols-filtros gap-double items-start">
 		<aside class="ts max-md:hidden" aria-label="Filtros">{@render filtros(false)}</aside>
 		<div class="ts min-w-0">
-			{#if resultados.length === 0 && marca('ofertas') && !catalogo.hayOfertas}
+			{#if total === 0 && marca('ofertas') && !catalogo.hayOfertas}
 				<EmptyState
 					icon="percent"
 					title="Ahora no hay ofertas"
@@ -549,7 +583,7 @@
 						<Button variant="primary" href="/buscar">Ver el catálogo</Button>
 					{/snippet}
 				</EmptyState>
-			{:else if resultados.length === 0}
+			{:else if total === 0}
 				<EmptyState
 					icon="search-x"
 					title="No encontramos productos con esos filtros"
@@ -572,6 +606,10 @@
 				<CardGrid columns={{ base: 2, md: 3, lg: 4 }}>
 					{#each mostrados as p, i (p.slug)}
 						<ProductoCardDiferida producto={p} inmediata={i < TANDA} />
+					{/each}
+					<!-- Los que se pidieron y todavía no llegaron. -->
+					{#each { length: llegando }, i (i)}
+						<div class="ts h-full"><ProductoCardEsqueleto /></div>
 					{/each}
 				</CardGrid>
 				{#if quedan > 0}
@@ -596,12 +634,10 @@
 			<Button
 				variant="primary"
 				class="flex-1"
-				disabled={!resultados.length}
+				disabled={!total}
 				onclick={() => (filtrosAbiertos = false)}
 			>
-				{resultados.length
-					? `Ver ${resultados.length} ${resultados.length === 1 ? 'producto' : 'productos'}`
-					: 'Sin productos'}
+				{total ? `Ver ${total} ${total === 1 ? 'producto' : 'productos'}` : 'Sin productos'}
 			</Button>
 		</div>
 	{/snippet}
