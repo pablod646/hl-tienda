@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import PantallaError from '$lib/components/PantallaError.svelte';
 
-	// @taisho-icons: package-x, search-x, receipt, triangle-alert
+	// @taisho-icons: package-x, search-x, receipt, triangle-alert, cloud-off
 
 	const INICIO = { texto: 'Ir al inicio', href: '/' };
 	const CATALOGO = { texto: 'Ver el catálogo', href: '/buscar' };
@@ -56,6 +56,16 @@
 				reintentar: false
 			};
 		}
+		if (ruta === '/ayuda/[pagina]')
+			return {
+				pestana: 'No pudimos cargar esta página',
+				icono: 'cloud-off',
+				titulo: 'No pudimos cargar esta página',
+				texto: 'Tenemos un problema temporal. Probá de nuevo en un momento.',
+				principal: undefined,
+				secundaria: INICIO,
+				reintentar: true
+			};
 		if (ruta === '/pedido/[codigo]')
 			return {
 				pestana: 'No pudimos consultar tu pedido',

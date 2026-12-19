@@ -6,7 +6,7 @@ import type { LayoutServerLoad } from './$types';
 export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) => {
 	// El navegador vuelve a pedirlo (`invalidate`) cuando lo que tiene quedó viejo: ver +layout.svelte.
 	depends('tienda:catalogo');
-	const [catalogo, { envios, cuotas, apariencia, cuentas }] = await Promise.all([
+	const [catalogo, { envios, cuotas, apariencia, cuentas, contacto }] = await Promise.all([
 		leerCatalogo(),
 		datosDeHl()
 	]);
@@ -14,13 +14,15 @@ export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) 
 	locals.catalogoCaido = catalogo.caido;
 	// `ahora`: la hora de la tienda, para que las ofertas no dependan del reloj del dispositivo.
 	// `cuentas`: si se pueden crear cuentas y entrar; `cliente`: quién entró (su nombre, para el
-	// encabezado: la sesión la valida HL en cada página de la cuenta).
+	// encabezado: la sesión la valida HL en cada página de la cuenta). `contacto`: el WhatsApp y
+	// el mail de la tienda, para el pie y las páginas de ayuda.
 	return {
 		...catalogo,
 		envios,
 		cuotas,
 		apariencia,
 		cuentas,
+		contacto,
 		cliente: clienteDeCookies(cookies, url),
 		ahora: Date.now()
 	};

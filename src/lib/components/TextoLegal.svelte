@@ -1,19 +1,21 @@
 <script lang="ts">
-	// El marco de las páginas de textos legales (términos, privacidad): una columna de lectura
-	// con el título, la fecha de la última actualización y el texto.
+	// El marco de las páginas de texto (términos, privacidad, ayuda, arrepentimiento): una columna
+	// de lectura con el título, la fecha de la última actualización —si se sabe— y el texto.
 	import type { Snippet } from 'svelte';
 
 	let {
 		titulo,
 		actualizado,
 		children
-	}: { titulo: string; actualizado: string; children: Snippet } = $props();
+	}: { titulo: string; actualizado?: string | null; children: Snippet } = $props();
 </script>
 
 <article class="hl-legal ts w-full max-w-modal-lg mx-auto flex flex-col gap-base py-double">
 	<div class="ts flex flex-col gap-quarter">
 		<h1 class="ts type-heading-32">{titulo}</h1>
-		<p class="ts type-copy-14 color-subtle">Última actualización: {actualizado}</p>
+		{#if actualizado}
+			<p class="ts type-copy-14 color-subtle">Última actualización: {actualizado}</p>
+		{/if}
 	</div>
 	{@render children()}
 </article>

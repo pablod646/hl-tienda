@@ -2,7 +2,9 @@
 	// La pantalla de un error: la usan +error.svelte y el catálogo caído (+layout.svelte).
 	// No es un EmptyState: una página de error lleva su título como h1, y el DS reserva el
 	// EmptyState para «no hay datos».
-	import { Button, Icon, Note } from '@taishods/ui';
+	import { page } from '$app/state';
+	import { Button, Icon, Link, Note } from '@taishods/ui';
+	import { enlaceWhatsapp, leerContacto } from '$lib/contacto';
 
 	type Accion = { texto: string; href: string };
 
@@ -23,6 +25,9 @@
 		/** Con esto la acción principal es «Reintentar». Devuelve si se arregló. */
 		onreintentar?: () => Promise<boolean>;
 	} = $props();
+
+	// Cómo escribirnos, si HL lo mandó. En un error del layout no hay datos: queda sin contacto.
+	let contacto = $derived(leerContacto(page.data?.contacto));
 
 	let reintentando = $state(false);
 	let sigueFallando = $state(false);
@@ -73,6 +78,19 @@
 			</Button>
 		{/if}
 	</div>
+	{#if contacto.whatsapp || contacto.mail}
+		<p class="ts type-copy-14 color-subtle">
+			¿Necesitás ayuda?
+			{#if contacto.whatsapp}
+				<Link href={enlaceWhatsapp(contacto.whatsapp)} external>Escribinos por WhatsApp</Link>
+				{#if contacto.mail}
+					o a <Link href={`mailto:${contacto.mail}`}>{contacto.mail}</Link>
+				{/if}
+			{:else}
+				Escribinos a <Link href={`mailto:${contacto.mail}`}>{contacto.mail}</Link>
+			{/if}
+		</p>
+	{/if}
 	{#if sigueFallando}
 		<Note variant="danger" title="Sigue sin funcionar" class="w-full align-start" animated={false}>
 			Todavía no pudimos cargarlo. Probá de nuevo en un rato.
