@@ -31,6 +31,7 @@
 	},
 	"dependencies": {
 		"@taishods/core": "file:vendor/taishods-core-0.19.0.tgz",
-		"@taishods/ui": "file:vendor/taishods-ui-0.19.0.tgz"
+		"@taishods/ui": "file:vendor/taishods-ui-0.19.0.tgz",
+		"@vercel/functions": "^4.0.5"
 	}
 }
