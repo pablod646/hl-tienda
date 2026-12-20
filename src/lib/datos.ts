@@ -40,6 +40,8 @@ export type Producto = {
 	ajustes?: Record<string, 'contener' | 'cubrir'>;
 	videos?: string[];
 	garantia?: string;
+	/** Cuándo cambió la publicación por última vez, para el mapa del sitio. */
+	actualizada?: string;
 	/**
 	 * Precio final de una unidad, con IVA: lo que se paga HOY. Con una oferta vigente es el
 	 * precio en oferta (lo pone `catalogo`, que lo devuelve al normal cuando la oferta termina).

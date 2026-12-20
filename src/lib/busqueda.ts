@@ -20,7 +20,7 @@ import { buscar } from './sku';
  * tarjeta, el carrito o un listado. La ficha recibe el producto completo.
  */
 export function resumir(p: Producto): Producto {
-	const { descripcionHtml: _html, videos: _videos, ...resto } = p;
+	const { descripcionHtml: _html, videos: _videos, actualizada: _fecha, ...resto } = p;
 	return { ...resto, descripcion: [], specs: [], resumido: true };
 }
 

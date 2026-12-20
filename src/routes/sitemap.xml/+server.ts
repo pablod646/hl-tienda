@@ -25,7 +25,8 @@ export const GET: RequestHandler = async () => {
 	// Las páginas de ayuda que HL tiene escritas hoy (sin texto contestan un error: no se mandan).
 	const ayuda = await leerAyuda();
 
-	const rutas = [
+	// Sólo los productos llevan fecha: es la única que se conoce de verdad.
+	const rutas: (string | [ruta: string, cambio: string | undefined])[] = [
 		'/',
 		'/categorias',
 		'/buscar',
@@ -39,13 +40,22 @@ export const GET: RequestHandler = async () => {
 					]
 				: []
 		),
-		...productos.map((p) => `/p/${encodeURIComponent(p.slug)}`)
+		...productos.map((p): [string, string | undefined] => [
+			`/p/${encodeURIComponent(p.slug)}`,
+			p.actualizada
+		])
 	];
 
 	const cuerpo =
 		'<?xml version="1.0" encoding="UTF-8"?>\n' +
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-		rutas.map((r) => `\t<url><loc>${xml(sitio + r)}</loc></url>`).join('\n') +
+		rutas
+			.map((r) => {
+				const [ruta, cambio] = typeof r === 'string' ? [r] : r;
+				const fecha = cambio ? `<lastmod>${new Date(cambio).toISOString()}</lastmod>` : '';
+				return `\t<url><loc>${xml(sitio + ruta)}</loc>${fecha}</url>`;
+			})
+			.join('\n') +
 		'\n</urlset>\n';
 	return new Response(cuerpo, {
 		headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'max-age=3600' }

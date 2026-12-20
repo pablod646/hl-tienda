@@ -253,6 +253,8 @@ function armar(base: string, { filas, cats }: Filas): Catalogo {
 			),
 			videos: (f.videos as string[]).map(foto),
 			garantia: f.garantia ?? undefined,
+			// Llega desde la migración 20261231000019 de HL; antes, no viene.
+			actualizada: f.actualizada_en ?? undefined,
 			liquidacion: !!f.liquidacion,
 			outlet:
 				f.tipo === 'outlet' && f.outlet_estado
