@@ -245,6 +245,8 @@ function armar(base: string, { filas, cats }: Filas): Catalogo {
 			descripcionHtml: descripcionHtml(f.descripcion),
 			specs: (f.ficha ?? []) as [string, string][],
 			imagenes: (f.fotos as any[]).map((m) => foto(m.ruta)),
+			// `chica` y `grande` llegan desde la migración 20261231000021 de HL; antes, no vienen.
+			avif: (f.fotos as any[]).map((m) => !!m.chica && !!m.grande),
 			// La clave `ajuste` llega desde la migración 20261202000003 de HL; antes, no viene.
 			ajustes: Object.fromEntries(
 				(f.fotos as any[])

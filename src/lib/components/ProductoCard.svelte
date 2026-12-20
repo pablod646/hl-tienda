@@ -23,7 +23,8 @@
 	} from '@taishods/ui';
 	import { page } from '$app/state';
 	import { leerApariencia } from '$lib/apariencia';
-	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { catalogo, imagenesChicas } from '$lib/catalogo.svelte';
+	import { original } from '$lib/foto';
 	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	import type { Producto } from '$lib/datos';
 	import { movimientoReducido } from '$lib/movimiento.svelte';
@@ -42,7 +43,7 @@
 
 	// En la tarjeta, la principal y las cuatro siguientes: el resto se ve en la ficha.
 	const MAX_FOTOS = 5;
-	let fotos = $derived(imagenes(p).slice(0, MAX_FOTOS));
+	let fotos = $derived(imagenesChicas(p).slice(0, MAX_FOTOS));
 	let actual = $state(0);
 	let pedidas = $state<Record<string, true>>({});
 	let activa = $state(false);
@@ -118,8 +119,8 @@
 								tabindex="-1"
 								aria-hidden="true"
 								class="hl-foto"
-								class:hl-cubre={p.ajustes?.[foto] === 'cubrir'}
-								class:hl-blanca={p.ajustes?.[foto] === 'contener'}
+								class:hl-cubre={p.ajustes?.[original(foto)] === 'cubrir'}
+								class:hl-blanca={p.ajustes?.[original(foto)] === 'contener'}
 							>
 								<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
 								{#if i === actual || pedidas[foto]}
@@ -142,8 +143,8 @@
 				tabindex="-1"
 				aria-hidden="true"
 				class="hl-foto"
-				class:hl-cubre={p.ajustes?.[fotos[0]] === 'cubrir'}
-				class:hl-blanca={p.ajustes?.[fotos[0]] === 'contener'}
+				class:hl-cubre={p.ajustes?.[original(fotos[0])] === 'cubrir'}
+				class:hl-blanca={p.ajustes?.[original(fotos[0])] === 'contener'}
 			>
 				<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight={resplandor} />
 				{#if fotos[0] && !cargadas[fotos[0]]}

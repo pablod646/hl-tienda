@@ -4,7 +4,7 @@
 	import OfertaTerminada from '$lib/components/OfertaTerminada.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
 	import { carrito } from '$lib/carrito.svelte';
-	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { catalogo, imagenesChicas } from '$lib/catalogo.svelte';
 	import { formatPrecio, pctOferta, precioEnNivel, proximoNivel } from '$lib/precio';
 	import { marcaYModelo } from '$lib/sku';
 
@@ -63,7 +63,7 @@
 					{@const enOferta = pctOferta(l.producto)}
 					<div class="hl-linea">
 						<a href={`/p/${l.producto.slug}`}>
-							<img src={imagenes(l.producto)[0]} alt="" width="96" height="96" />
+							<img src={imagenesChicas(l.producto)[0]} alt="" width="96" height="96" />
 						</a>
 						<div class="ts flex flex-col gap-quarter min-w-0">
 							<div class="ts flex items-start gap-quarter">

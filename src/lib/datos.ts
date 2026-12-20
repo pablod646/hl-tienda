@@ -33,6 +33,8 @@ export type Producto = {
 	sub?: string;
 	/** Fotos reales (direcciones completas). Sin fotos, se usan los dibujos de ejemplo. */
 	imagenes?: string[];
+	/** Cuáles de `imagenes` (misma posición) tienen sus copias en AVIF: ver `$lib/foto`. */
+	avif?: boolean[];
 	/**
 	 * Cómo entra en el cuadro cada foto que lo tiene decidido en HL, por su dirección:
 	 * `contener` (entera, sobre blanco) o `cubrir` (cover). Sin dato, entera como siempre.

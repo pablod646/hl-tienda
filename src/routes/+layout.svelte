@@ -10,6 +10,7 @@
 	import PantallaError from '$lib/components/PantallaError.svelte';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
+	import { volverAOriginal } from '$lib/foto';
 	import { reloj } from '$lib/reloj.svelte';
 	import { origenDe, sinCatalogo } from '$lib/sitio';
 	import { enlaceWhatsapp, leerContacto, mostrarWhatsapp } from '$lib/contacto';
@@ -54,6 +55,9 @@
 		document.addEventListener('visibilitychange', alVolver);
 		return () => document.removeEventListener('visibilitychange', alVolver);
 	});
+
+	// Un navegador que no abre AVIF ve las fotos originales.
+	$effect(volverAOriginal);
 
 	$effect(() => carrito.cargar());
 
