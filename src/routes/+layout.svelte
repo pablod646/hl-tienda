@@ -2,7 +2,9 @@
 	import '../app.css';
 	import { afterNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { injectAnalytics } from '@vercel/analytics/sveltekit';
 	import { Icon, Separator, Toaster } from '@taishods/ui';
+	import { antesDeEnviar } from '$lib/analitica';
 	import Encabezado from '$lib/components/Encabezado.svelte';
 	import CarritoLateral from '$lib/components/CarritoLateral.svelte';
 	import PantallaError from '$lib/components/PantallaError.svelte';
@@ -13,6 +15,9 @@
 	import { enlaceWhatsapp, leerContacto, mostrarWhatsapp } from '$lib/contacto';
 
 	// @taisho-icons: cloud-off
+
+	// Visitas y páginas vistas (Vercel Web Analytics). Sólo corre en el navegador.
+	injectAnalytics({ beforeSend: antesDeEnviar });
 
 	let { data, children } = $props();
 
