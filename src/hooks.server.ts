@@ -1,10 +1,22 @@
 import type { Handle } from '@sveltejs/kit';
+import { destinoDeVieja } from '$lib/server/viejas';
 import { seIndexa, sinCatalogo } from '$lib/sitio';
 
 // Lo que no tiene que aparecer en Google lleva el encabezado «noindex»: todo el sitio mientras
 // no haya dominio definitivo (PUBLIC_SITIO_URL), y siempre el carrito, el pago, los pedidos y
 // la cuenta. Va como encabezado para que valga también para lo que no es una página.
 export const handle: Handle = async ({ event, resolve }) => {
+	// Las direcciones de la tienda anterior van a su equivalente. Permanente, para que Google pase
+	// a la nueva; el navegador la recuerda sólo un día, porque el destino depende del catálogo.
+	const { method } = event.request;
+	if (method === 'GET' || method === 'HEAD') {
+		const destino = await destinoDeVieja(event.url.pathname);
+		if (destino)
+			return new Response(null, {
+				status: 301,
+				headers: { location: destino, 'cache-control': 'public, max-age=86400' }
+			});
+	}
 	let res = await resolve(event);
 	// Sin catálogo la página dice que la tienda tiene un problema, y lo contesta como un 503:
 	// así Google vuelve más tarde en vez de tomar la página por buena (o los productos por
