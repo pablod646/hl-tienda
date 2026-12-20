@@ -22,7 +22,7 @@
 		Stepper
 	} from '@taishods/ui';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
-	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { catalogo, imagenesChicas } from '$lib/catalogo.svelte';
 	import {
 		buscarSucursales,
 		Cotizacion,
@@ -892,7 +892,7 @@
 					<div class="ts flex flex-col gap-half">
 						{#each carrito.lineas as l (l.producto.slug)}
 							<div class="hl-item">
-								<img src={imagenes(l.producto)[0]} alt="" width="48" height="48" />
+								<img src={imagenesChicas(l.producto)[0]} alt="" width="48" height="48" />
 								<span class="ts type-copy-14 min-w-0">{l.cantidad} × {l.producto.titulo}</span>
 								<span class="ts type-label-14">{formatPrecio(l.subtotal)}</span>
 							</div>

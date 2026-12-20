@@ -5,6 +5,7 @@
 // Todas las pantallas y el carrito leen de este mismo lugar.
 import { untrack } from 'svelte';
 import { browser } from '$app/environment';
+import { chica, grande } from './foto';
 import { RESUMEN_VACIO, type Resumen } from './busqueda';
 import type { Categoria, Producto } from './datos';
 import { conOfertaVigente, type OpcionCuotas } from './precio';
@@ -214,6 +215,12 @@ export const catalogo = new Catalogo();
 /** «1 producto», «12 productos». */
 export const productosTexto = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`;
 
-/** Las fotos de un producto: las reales, o los dibujos del prototipo si no tiene. */
+/** Las fotos de un producto, originales: las reales, o los dibujos del prototipo si no tiene. */
 export const imagenes = (p: Producto) =>
 	p.imagenes?.length ? p.imagenes : [1, 2, 3].map((n) => `/img/demo/${p.slug}-${n}.svg`);
+/** Las mismas, del tamaño de una tarjeta. La que no tiene su copia va entera. */
+export const imagenesChicas = (p: Producto) =>
+	imagenes(p).map((f, i) => (p.avif?.[i] ? chica(f) : f));
+/** Las mismas, para la ficha. */
+export const imagenesGrandes = (p: Producto) =>
+	imagenes(p).map((f, i) => (p.avif?.[i] ? grande(f) : f));

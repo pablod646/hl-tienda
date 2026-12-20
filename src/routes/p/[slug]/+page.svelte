@@ -22,7 +22,7 @@
 	import Galeria from '$lib/components/Galeria.svelte';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { carrito } from '$lib/carrito.svelte';
-	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { catalogo, imagenes, imagenesGrandes } from '$lib/catalogo.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
 	import { vistos } from '$lib/vistos.svelte';
 
@@ -207,7 +207,7 @@
 
 		<div class="hl-ficha">
 			<Galeria
-				fotos={imagenes(p)}
+				fotos={imagenesGrandes(p)}
 				videos={p.videos ?? []}
 				alt={p.titulo}
 				ajustes={p.ajustes ?? {}}

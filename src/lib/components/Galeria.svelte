@@ -13,6 +13,7 @@
 	import { Card, CardMedia, Icon } from '@taishods/ui';
 	import { page } from '$app/state';
 	import { leerApariencia } from '$lib/apariencia';
+	import { chicaDeGrande, original } from '$lib/foto';
 
 	let {
 		fotos,
@@ -23,7 +24,7 @@
 		fotos: string[];
 		videos?: string[];
 		alt: string;
-		/** Cómo entra cada foto en el cuadro, por su dirección (lo decide HL). */
+		/** Cómo entra cada foto en el cuadro, por la dirección de la original (lo decide HL). */
 		ajustes?: Record<string, 'contener' | 'cubrir'>;
 	} = $props();
 
@@ -92,7 +93,7 @@
 						onpointerenter={(e) => e.pointerType === 'mouse' && it.tipo === 'foto' && (actual = i)}
 					>
 						{#if it.tipo === 'foto'}
-							<img src={it.src} alt="" loading="lazy" />
+							<img src={chicaDeGrande(it.src)} alt="" loading="lazy" />
 						{:else}
 							<span class="hl-mini-video"><Icon name="play" size={20} /></span>
 						{/if}
@@ -114,8 +115,8 @@
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 			<div
 				class="hl-marco"
-				class:cubre={ajustes[item.src] === 'cubrir'}
-				class:blanca={ajustes[item.src] === 'contener'}
+				class:cubre={ajustes[original(item.src)] === 'cubrir'}
+				class:blanca={ajustes[original(item.src)] === 'contener'}
 				class:zoom
 				role="group"
 				aria-roledescription="carrusel"

@@ -3,7 +3,7 @@
 	import { Button, Drawer, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
 	import CarritoCargando from '$lib/components/CarritoCargando.svelte';
 	import { carrito } from '$lib/carrito.svelte';
-	import { catalogo, imagenes } from '$lib/catalogo.svelte';
+	import { catalogo, imagenesChicas } from '$lib/catalogo.svelte';
 	import { formatPrecio } from '$lib/precio';
 </script>
 
@@ -41,7 +41,7 @@
 			{#each carrito.lineas as l (l.producto.slug)}
 				<div class="hl-linea">
 					<a href={`/p/${l.producto.slug}`} onclick={() => (carrito.abierto = false)}>
-						<img src={imagenes(l.producto)[0]} alt="" width="64" height="64" />
+						<img src={imagenesChicas(l.producto)[0]} alt="" width="64" height="64" />
 					</a>
 					<div class="ts flex flex-col gap-quarter min-w-0">
 						<div class="ts flex items-start gap-quarter">

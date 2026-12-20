@@ -9,6 +9,7 @@
 // Es código PURO: no lee variables de entorno ni la hora. Quien lo llama le pasa los productos
 // que se listan (`listables`) y los parámetros.
 import type { Producto } from './datos';
+import { chica } from './foto';
 import { entraEnRango, leerRango, type RangoPrecio } from './filtroPrecio';
 import { conOfertaVigente, pctOferta } from './precio';
 import { buscar } from './sku';
@@ -82,7 +83,7 @@ export function resumenDe(visibles: Producto[]): Resumen {
 			porSub[clave] = (porSub[clave] ?? 0) + 1;
 		}
 		// `visibles` viene del más nuevo al más viejo (el servidor ordena por fecha de publicación).
-		const foto = p.imagenes?.[0];
+		const foto = p.imagenes?.[0] && (p.avif?.[0] ? chica(p.imagenes[0]) : p.imagenes[0]);
 		if (foto && !p.outlet && !(p.categoria in fotoDeCategoria)) fotoDeCategoria[p.categoria] = foto;
 	}
 	return {
