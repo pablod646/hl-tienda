@@ -89,6 +89,9 @@ type Item = { slug: string; cantidad: number };
  * Una cotización: se pide con `pedir` y queda en `costo` (null = todavía no hay). Si mientras
  * tanto se pidió otra, la respuesta vieja se descarta.
  */
+/** Lo ya cotizado en esta visita, por pedido y destino (sólo con `recordar`). */
+const cotizadas = new Map<string, { hasta: number; r: unknown }>();
+
 export class Cotizacion {
 	costo = $state<number | null>(null);
 	gratis = $state(false);
@@ -132,7 +135,16 @@ export class Cotizacion {
 		this.transportista = p?.transportista ?? null;
 	}
 
-	async pedir(items: Item[], entrega: Exclude<Entrega, 'retiro'>, destino: object) {
+	/**
+	 * `recordar`: la respuesta buena se guarda diez minutos (la calculadora de la ficha, que con
+	 * el código postal recordado pregunta sola en cada ficha). El pago no lo usa: cotiza siempre.
+	 */
+	async pedir(
+		items: Item[],
+		entrega: Exclude<Entrega, 'retiro'>,
+		destino: object,
+		recordar = false
+	) {
 		const turno = ++this.#turno;
 		this.cargando = true;
 		this.error = '';
@@ -140,16 +152,21 @@ export class Cotizacion {
 		this.puntos = null;
 		this.opciones = null;
 		this.transportista = null;
-		let r: any = null;
-		try {
-			const res = await fetch('/envio/cotizar', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ items, entrega, destino })
-			});
-			r = await res.json().catch(() => null);
-		} catch {
-			// Sin conexión: se dice abajo.
+		const clave = JSON.stringify({ items, entrega, destino });
+		const guardada = recordar ? cotizadas.get(clave) : undefined;
+		let r: any = guardada && guardada.hasta > Date.now() ? guardada.r : null;
+		if (!r) {
+			try {
+				const res = await fetch('/envio/cotizar', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: clave
+				});
+				r = await res.json().catch(() => null);
+			} catch {
+				// Sin conexión: se dice abajo.
+			}
+			if (recordar && r?.ok) cotizadas.set(clave, { hasta: Date.now() + 10 * 60_000, r });
 		}
 		if (turno !== this.#turno) return;
 		this.cargando = false;

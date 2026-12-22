@@ -25,10 +25,17 @@ npm run check
   otro dominio, como un alias de Vercel— todo se sirve con `x-robots-tag: noindex` y
   `/robots.txt` cierra el paso (`src/hooks.server.ts`, `src/lib/sitio.ts`).
 - Con la variable: `/robots.txt` deja afuera carrito, pago, pedidos y cuenta y apunta a
-  `/sitemap.xml`, que se arma del catálogo (inicio, categorías con stock y cada producto).
+  `/sitemap.xml`, que se arma del catálogo (inicio, categorías y marcas con stock y cada
+  producto).
 - Un producto que no existe o se pausó contesta **404** (`p/[slug]/+page.server.ts`).
 - Del buscador se indexan sólo `/buscar` y cada categoría o subcategoría
   (`/buscar?cat=…[&sub=…]`); cualquier otro filtro, orden o texto va con `noindex`.
-- La ficha lleva los datos estructurados del producto (el precio es el principal de la página,
-  el de Mercado Pago) y las migas.
+- **Cada marca con stock tiene su página** (`/marca/<marca>`, índice en `/marcas`), que sí se
+  indexa: es una sola por marca, con título y descripción propios. El filtro `?marca=` del
+  buscador sigue con `noindex`. Una marca sin nada en stock contesta 404.
+- La ficha lleva los datos estructurados del producto (`src/lib/ficha.ts`, testeado: modelo,
+  ficha técnica, precio —el principal de la página, el de Mercado Pago— con su vigencia, stock y
+  los 10 días de devolución; el envío no se declara, depende del destino) y las migas. **Descripción,
+  especificaciones y condiciones van siempre escritas en la página**, nunca en pestañas ni
+  plegadas: lo que no está en el HTML, Google no lo lee.
 - Al abrir: dar de alta el dominio en Google Search Console y enviarle `/sitemap.xml`.
