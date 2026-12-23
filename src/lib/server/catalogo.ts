@@ -236,6 +236,8 @@ function armar(base: string, { filas, cats }: Filas): Catalogo {
 					? { desde: n.desde, precio: Number(n.valor) }
 					: { desde: n.desde, pct: Number(n.valor) }
 			),
+			// Llega desde la migración 20261231000036 de HL; antes, no viene (y no se supone).
+			iva: f.iva_pct == null ? undefined : Number(f.iva_pct),
 			stock: f.stock ?? 0,
 			peso: Number(f.peso_kg ?? 1),
 			resumen: f.resumen ?? '',

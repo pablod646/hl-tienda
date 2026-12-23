@@ -56,6 +56,8 @@ export type Producto = {
 	/** A cuánto se ve hoy en Mercado Libre nuestra publicación de ese producto. */
 	precioMl?: number;
 	niveles?: Nivel[];
+	/** % de IVA que lleva el precio (21 o 10,5). Sin dato no se muestra el precio sin impuestos. */
+	iva?: number;
 	stock: number;
 	/** Peso del bulto final, en kg: de acá sale el costo de envío. */
 	peso: number;

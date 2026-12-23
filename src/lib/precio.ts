@@ -146,6 +146,14 @@ export function conTransferencia(monto: number, pct: number): number {
 	return Math.round(monto * (1 - pct / 100));
 }
 
+/**
+ * El «Precio sin impuestos nacionales» que pide la Resolución 4/2025 (art. 2 inc. c): el precio
+ * final sin su IVA. Sin la alícuota no se puede decir: null.
+ */
+export function sinImpuestos(precio: number, iva: number | undefined): number | null {
+	return iva === undefined || !(iva >= 0) ? null : Math.round(precio / (1 + iva / 100));
+}
+
 // ─── Cuotas con Mercado Pago ───
 //
 // COPIA de `totalEnCuotas` de HL (src/lib/tienda/pedido.ts, con sus tests): el total en N cuotas
