@@ -4,7 +4,8 @@
 	import { page } from '$app/state';
 	import { Breadcrumbs, Button, CardGrid, Tag } from '@taishods/ui';
 	import ProductoCardDiferida from '$lib/components/ProductoCardDiferida.svelte';
-	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
+	import { catalogo, imagenesChicas, productosTexto } from '$lib/catalogo.svelte';
+	import PrecargaImagen from '$lib/components/PrecargaImagen.svelte';
 	import { formatPrecio } from '$lib/precio';
 	import { jsonLd, origenDe, rutaMarca } from '$lib/sitio';
 
@@ -65,6 +66,10 @@
 			: ''
 	);
 </script>
+
+{#each productos.slice(0, 2) as p (p.slug)}
+	<PrecargaImagen src={imagenesChicas(p)[0]} />
+{/each}
 
 <svelte:head>
 	<title>{marca ? `${titulo}: precios y stock — Herramientas Litoral` : 'Marca'}</title>

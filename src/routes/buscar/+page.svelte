@@ -34,7 +34,8 @@
 		type Beneficio,
 		type DatosFiltros
 	} from '$lib/busqueda';
-	import { catalogo } from '$lib/catalogo.svelte';
+	import { catalogo, imagenesChicas } from '$lib/catalogo.svelte';
+	import PrecargaImagen from '$lib/components/PrecargaImagen.svelte';
 	import type { Producto } from '$lib/datos';
 	import {
 		escribirCampo,
@@ -381,6 +382,11 @@
 		return () => io.disconnect();
 	});
 </script>
+
+<!-- Las dos primeras fotos: en el celular van dos tarjetas por fila y son lo primero que se ve. -->
+{#each mostrados.slice(0, 2) as p (p.slug)}
+	<PrecargaImagen src={imagenesChicas(p)[0]} />
+{/each}
 
 <svelte:head>
 	<title>{titulo} — Herramientas Litoral</title>

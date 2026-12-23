@@ -17,6 +17,7 @@
 	} from '@taishods/ui';
 	import { page } from '$app/state';
 	import { leerApariencia } from '$lib/apariencia';
+	import PrecargaImagen from '$lib/components/PrecargaImagen.svelte';
 	import ProductoCardDiferida from '$lib/components/ProductoCardDiferida.svelte';
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
@@ -41,6 +42,16 @@
 	const pantallaAncha = new MediaQuery('(min-width: 768px)', true);
 	const seVe = (pantalla: 'escritorio' | 'celular') =>
 		(pantalla === 'escritorio') === pantallaAncha.current;
+	// La imagen del primer slide de cada carrusel es lo más grande que se ve al entrar: se pide
+	// primero, cada una sólo en su tamaño de pantalla. De un video, la imagen que se ve mientras carga.
+	const imagenDe = (s: SlidePortada | undefined, pantalla: 'escritorio' | 'celular') =>
+		!s || s.tipo === 'texto'
+			? null
+			: s.tipo === 'video'
+				? s.poster
+				: pantalla === 'celular'
+					? s.imagenCelular || s.imagen
+					: s.imagen;
 	const PUNTO = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 	// Donde no hay slides se ve el bloque fijo de siempre.
 	let claseBloqueFijo = $derived(
@@ -164,6 +175,9 @@
 	</Grid>
 {/snippet}
 
+<PrecargaImagen src={imagenDe(slidesCelular[0], 'celular')} media="(max-width: 767.98px)" />
+<PrecargaImagen src={imagenDe(slidesEscritorio[0], 'escritorio')} media="(min-width: 768px)" />
+
 {#snippet slide(s: SlidePortada, pantalla: 'escritorio' | 'celular', i: number)}
 	{@const imagen = pantalla === 'celular' ? s.imagenCelular || s.imagen : s.imagen}
 	<!-- La primera carga ya; las demás, cuando hace falta. Sin marco propio (borde, esquinas ni
@@ -199,6 +213,7 @@
 					src={s.tipo === 'video' ? s.poster : imagen}
 					alt={s.titulo}
 					loading={carga}
+					fetchpriority={i === 0 ? 'high' : undefined}
 					class="ts absolute inset-0 w-full h-full object-cover"
 				/>
 			</picture>
