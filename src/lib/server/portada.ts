@@ -5,6 +5,7 @@
 // en su vigencia y con un destino que existe). Si la base no contesta, o la vista todavía no
 // existe, no hay slides y la home muestra el bloque fijo de siempre: nunca se cae por esto.
 import { env } from '$env/dynamic/private';
+import { grande } from '$lib/foto';
 import type { SlidePortada } from '$lib/portada';
 
 const DURA_MS = 60_000;
@@ -23,27 +24,30 @@ export async function leerPortada(): Promise<SlidePortada[]> {
 	const sitio = env.TIENDA_CLAVE;
 	if (!base || !clave || !sitio) return [];
 	try {
-		const res = await fetch(
-			`${base}/rest/v1/portada?select=id,tipo,imagen_ruta,imagen_celular_ruta,video_ruta,poster_ruta,titulo,bajada,boton_texto,enlace,dispositivo&order=orden`,
-			{
-				headers: {
-					apikey: clave,
-					authorization: `Bearer ${clave}`,
-					'accept-profile': 'tienda',
-					'x-tienda-clave': sitio
-				},
-				signal: AbortSignal.timeout(8_000)
-			}
-		);
+		const res = await fetch(`${base}/rest/v1/portada?select=*&order=orden`, {
+			headers: {
+				apikey: clave,
+				authorization: `Bearer ${clave}`,
+				'accept-profile': 'tienda',
+				'x-tienda-clave': sitio
+			},
+			signal: AbortSignal.timeout(8_000)
+		});
 		if (!res.ok) throw new Error(`portada: ${res.status} ${(await res.text()).slice(0, 200)}`);
 		const filas = (await res.json()) as any[];
+		// La copia en AVIF, si HL ya la hizo (`avif` llega desde su migración 20261231000035; por eso
+		// se piden todas las columnas); si no, la original.
+		const imagen = (f: any, ruta: string | null) => {
+			const url = urlMedio(base, ruta);
+			return url && f.avif?.includes(ruta) ? grande(url) : url;
+		};
 		const valor: SlidePortada[] = filas.map((f) => ({
 			id: f.id,
 			tipo: f.tipo,
-			imagen: urlMedio(base, f.imagen_ruta),
-			imagenCelular: urlMedio(base, f.imagen_celular_ruta),
+			imagen: imagen(f, f.imagen_ruta),
+			imagenCelular: imagen(f, f.imagen_celular_ruta),
 			video: urlMedio(base, f.video_ruta),
-			poster: urlMedio(base, f.poster_ruta),
+			poster: imagen(f, f.poster_ruta),
 			titulo: f.titulo ?? '',
 			bajada: f.bajada ?? '',
 			boton: f.boton_texto ?? '',

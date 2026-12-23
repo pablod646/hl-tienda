@@ -1,5 +1,6 @@
 // Los tamaños de las fotos. HL guarda cada foto y, aparte, dos copias en AVIF: la chica (640 px,
-// para tarjetas y listas) y la grande (1600 px, para la ficha). Las direcciones salen de la
+// para tarjetas y listas) y la grande (1600 px, para la ficha). Las imágenes de la portada tienen sólo
+// la grande. Las direcciones salen de la
 // original (`…/tienda/<ruta>` → `…/tienda/chicas/<ruta>.avif`): si cambia
 // `src/lib/tienda/tamanosFoto.ts` en HL, se cambia acá.
 //
