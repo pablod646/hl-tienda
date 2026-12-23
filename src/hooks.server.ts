@@ -9,6 +9,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// Las direcciones de la tienda anterior van a su equivalente. Permanente, para que Google pase
 	// a la nueva; el navegador la recuerda sólo un día, porque el destino depende del catálogo.
 	const { method } = event.request;
+	// Las fotos no son direcciones de la tienda anterior ni necesitan el catálogo.
+	if (event.url.pathname.startsWith('/fotos/')) return resolve(event);
 	if (method === 'GET' || method === 'HEAD') {
 		const destino = await destinoDeVieja(event.url.pathname);
 		if (destino)
