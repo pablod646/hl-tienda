@@ -11,6 +11,7 @@
 		CardGrid,
 		EmptyState,
 		Icon,
+		Link,
 		Note,
 		NumberInput,
 		Radio,
@@ -26,7 +27,6 @@
 
 	import {
 		ahorroDeNivel,
-		conTransferencia,
 		formatPrecio,
 		pctOferta,
 		precioEnNivel,
@@ -148,20 +148,38 @@
 	let enCarrito = $derived(p ? carrito.cantidadDe(p.slug) : 0);
 	let disponible = $derived(p ? Math.max(0, p.stock - enCarrito) : 0);
 
-	// En el celular hay una barra fija con el botón de compra: sobra mientras los botones de la
-	// ficha están a la vista (eran tres botones de comprar juntos).
+	// Barra fija con el precio y el botón de compra: sobra mientras los botones de la ficha están a
+	// la vista. En el celular está desde el principio; en la computadora aparece recién cuando los
+	// botones quedaron ARRIBA (`pasados`), porque al abrir la página ya se ven o están muy cerca.
 	let botones = $state<HTMLElement | null>(null);
 	let botonesALaVista = $state(true);
+	let pasados = $state(false);
 	$effect(() => {
 		if (!botones || typeof IntersectionObserver === 'undefined') return;
-		const o = new IntersectionObserver(([e]) => (botonesALaVista = e.isIntersecting));
-		o.observe(botones);
-		return () => o.disconnect();
+		const vista = new IntersectionObserver(([e]) => (botonesALaVista = e.isIntersecting));
+		// Con el margen de arriba enorme «se cruza» también si ya pasó: así no se pierde el cambio
+		// aunque se salte de una punta a la otra de la página.
+		const paso = new IntersectionObserver(([e]) => (pasados = e.isIntersecting), {
+			rootMargin: '100000px 0px 0px 0px'
+		});
+		vista.observe(botones);
+		paso.observe(botones);
+		return () => {
+			vista.disconnect();
+			paso.disconnect();
+		};
 	});
-	// Contra Mercado Libre se compara lo más barato que se puede pagar acá.
-	let mejorPrecio = $derived(
-		catalogo.pagoMpPct > 0 ? conTransferencia(unitario, catalogo.pagoMpPct) : unitario
-	);
+	// Las especificaciones acompañan al bajar por una descripción larga, sólo si entran enteras
+	// entre el encabezado (132 px) y la barra de compra.
+	let altoVentana = $state(0);
+	let altoTecnica = $state(0);
+	let acompana = $derived(altoTecnica > 0 && altoTecnica + 132 + 88 <= altoVentana);
+
+	// El precio que se destaca es el más barato: con transferencia. Con Mercado Pago se paga el del
+	// catálogo (`unitario`), que va debajo, a la vista. Si no se ofrece, es uno solo.
+	let hayTransferencia = $derived(catalogo.hayTransferencia);
+	const porTransferencia = (monto: number) => catalogo.porTransferencia(monto);
+	let mejorPrecio = $derived(porTransferencia(unitario));
 
 	function agregar(irAPagar = false) {
 		if (!p) return;
@@ -174,6 +192,8 @@
 
 <!-- La foto grande de la galería es lo primero que se ve. -->
 <PrecargaImagen src={p ? imagenesGrandes(p)[0] : null} />
+
+<svelte:window bind:innerHeight={altoVentana} />
 
 <svelte:head>
 	<title>{p ? `${p.titulo} — Herramientas Litoral` : 'Producto no encontrado'}</title>
@@ -199,6 +219,13 @@
 		{@html datosMigas}
 	{/if}
 </svelte:head>
+
+<!-- El precio de siempre, sin la oferta: se compara con el de Mercado Pago, que es el mismo medio. -->
+{#snippet antes()}
+	{#if oferta && p?.precioNormal && p.oferta}
+		<span class="ts type-copy-14 color-subtle">antes <s>{formatPrecio(p.precioNormal)}</s></span>
+	{/if}
+{/snippet}
 
 {#if !p}
 	<EmptyState
@@ -238,7 +265,7 @@
 				ajustes={p.ajustes ?? {}}
 			/>
 
-			<div class="ts flex flex-col gap-base min-w-0">
+			<div class="ts flex flex-col gap-base min-w-0 hl-compra">
 				<div class="ts flex flex-col gap-half">
 					<div class="ts flex flex-wrap items-center gap-quarter">
 						{#if p.outlet}
@@ -258,6 +285,16 @@
 					{/if}
 				</div>
 
+				{#if p.stock <= 0}
+					<Note variant="warning" title="Sin stock por ahora">
+						No lo podemos vender en este momento.
+						{#if relacionados.length > 0}
+							<Link href="#t-rel">Ver parecidos</Link>
+						{:else}
+							<Link href={rutaCategoria(p.categoria)}>Ver otros de la categoría</Link>
+						{/if}
+					</Note>
+				{/if}
 				{#if p.outlet}
 					<Note variant="warning">
 						<strong>{p.outlet.estado}.</strong>
@@ -266,64 +303,64 @@
 				{/if}
 
 				<div class="ts flex flex-col gap-quarter">
-					<!-- Los escalones: Mercado Libre, el precio de siempre de la tienda y el de hoy. -->
 					{#if p.precioMl && p.precioMl > unitario}
 						<p class="ts type-copy-14 color-subtle">
 							En Mercado Libre <s>{formatPrecio(p.precioMl)}</s>
 							{#if p.stock > 0}
 								<span class="ts type-label-14 color-success-900">
-									· Ahorrás {catalogo.pagoMpPct > 0 ? 'hasta ' : ''}{formatPrecio(
+									· Ahorrás {hayTransferencia ? 'hasta ' : ''}{formatPrecio(
 										p.precioMl - mejorPrecio
 									)}
 								</span>
 							{/if}
 						</p>
 					{/if}
-					{#if oferta && p.precioNormal && p.oferta}
-						<p class="ts type-copy-14 color-subtle">
-							Precio de la tienda <s>{formatPrecio(p.precioNormal)}</s>
-						</p>
-					{/if}
 					<div class="ts flex items-baseline flex-wrap gap-half">
-						<span class="hl-precio">{formatPrecio(unitario)}</span>
-						{#if unitario < p.precio}
-							<span class="ts type-label-14 color-success-900">
-								c/u llevando {cantidad} · una sola, {formatPrecio(p.precio)}
-							</span>
+						<span class="hl-precio">{formatPrecio(mejorPrecio)}</span>
+						{#if hayTransferencia}
+							<span class="ts type-label-16 color-success-900">con transferencia</span>
+						{:else}
+							{@render antes()}
 						{/if}
 					</div>
-					{#if catalogo.pagoMpPct > 0}
-						<p class="ts flex items-baseline flex-wrap gap-quarter">
-							<span class="ts type-heading-20 color-success-900">
-								{formatPrecio(conTransferencia(unitario, catalogo.pagoMpPct))}
-							</span>
-							<span class="ts type-copy-14 color-success-900">
-								al contado o por transferencia
-							</span>
+					{#if unitario < p.precio}
+						<p class="ts type-label-14 color-success-900">
+							c/u llevando {cantidad} · una sola, {formatPrecio(porTransferencia(p.precio))}
 						</p>
 					{/if}
+					{#if hayTransferencia}
+						<p class="ts flex items-baseline flex-wrap gap-quarter">
+							<span class="ts type-heading-20">{formatPrecio(unitario)}</span>
+							<span class="ts type-copy-14">con Mercado Pago</span>
+							{@render antes()}
+						</p>
+					{/if}
+					<p class="ts type-copy-14 color-subtle">
+						{hayTransferencia ? 'Precios' : 'Precio'} con IVA incluido
+					</p>
 					<!-- Cuánto le queda a la oferta: debajo del precio que se paga, sin partir los escalones. -->
 					{#if oferta && p.oferta && p.stock > 0}
 						<OfertaReloj hasta={p.oferta.hasta} variante="ficha" />
 					{/if}
-					<p class="ts type-copy-14 color-subtle">
-						{#if enCuotas}
+					{#if enCuotas}
+						<p class="ts type-copy-14 color-subtle">
 							Hasta {enCuotas.cuotas} cuotas fijas de {formatPrecio(
 								enCuotas.total / enCuotas.cuotas
 							)}
 							con Mercado Pago (total {formatPrecio(enCuotas.total)}). El costo financiero lo cobra
-							Mercado Pago. Precio final con IVA.
-						{:else}
-							Precio final con IVA.
-						{/if}
-					</p>
+							Mercado Pago.
+						</p>
+					{/if}
 				</div>
 
 				{#if niveles.length > 0}
 					<Card variant="outline" padding="sm">
 						<div class="ts flex flex-col gap-half">
-							<p class="ts flex items-center gap-quarter type-label-14-strong">
+							<p class="ts flex flex-wrap items-center gap-quarter type-label-14-strong">
 								<Icon name="layers" size={16} /> Llevando más, pagás menos
+								{#if hayTransferencia}
+									<span class="ts type-copy-14 color-subtle">con transferencia</span>
+								{/if}
 							</p>
 							<!-- El escalón se elige con el Radio en tarjeta del DS; elegir uno lleva la cantidad
 							     a su mínimo, y cambiar la cantidad marca el escalón que le toca. -->
@@ -340,14 +377,14 @@
 									card
 									value="1"
 									label="1 unidad"
-									description={`${formatPrecio(p.precio)} c/u`}
+									description={`${formatPrecio(porTransferencia(p.precio))} c/u`}
 								/>
 								{#each niveles as n (n.desde)}
 									<Radio
 										card
 										value={String(n.desde)}
 										label={`Desde ${n.desde} u.`}
-										description={`${formatPrecio(precioEnNivel(p, n))} c/u`}
+										description={`${formatPrecio(porTransferencia(precioEnNivel(p, n)))} c/u`}
 										disabled={n.desde > disponible}
 									>
 										{#if ahorroDeNivel(p, n) > 0}
@@ -362,7 +399,7 @@
 								<p class="ts type-copy-14 color-subtle">
 									Sumá {proximo.desde - cantidad}
 									{proximo.desde - cantidad === 1 ? 'unidad' : 'unidades'} más y cada una te queda en
-									<strong>{formatPrecio(precioEnNivel(p, proximo))}</strong>.
+									<strong>{formatPrecio(porTransferencia(precioEnNivel(p, proximo)))}</strong>.
 								</p>
 							{/if}
 						</div>
@@ -370,13 +407,12 @@
 				{/if}
 
 				<div class="ts flex flex-col gap-half">
-					{#if p.stock <= 0}
-						<Note variant="warning" title="Publicación pausada">
-							Este producto no está disponible por ahora.
-						</Note>
-					{:else if disponible === 0}
+					{#if p.stock > 0 && disponible === 0}
 						<Note variant="info">Ya tenés en el carrito todas las unidades disponibles.</Note>
-					{:else}
+						<Button variant="secondary" size="lg" onclick={() => (carrito.abierto = true)}>
+							Ver carrito
+						</Button>
+					{:else if p.stock > 0}
 						<div class="ts flex flex-wrap items-end gap-half">
 							{#if !p.outlet}
 								<div class="hl-cantidad">
@@ -400,6 +436,15 @@
 								{/if}
 							</p>
 						</div>
+						<!-- Siempre presente: así el lector de pantalla avisa cuando cambia la cantidad. -->
+						<p class="ts type-copy-14" aria-live="polite">
+							{#if cantidad > 1}
+								<strong>{cantidad} unidades: {formatPrecio(porTransferencia(total))}</strong>
+								{#if hayTransferencia}
+									con transferencia · {formatPrecio(total)} con Mercado Pago
+								{/if}
+							{/if}
+						</p>
 						<div class="hl-botones" bind:this={botones}>
 							<Button variant="primary" size="lg" onclick={() => agregar(true)}>
 								Comprar ahora
@@ -412,25 +457,25 @@
 					{/if}
 				</div>
 
-				<Card variant="outline" padding="sm">
-					<div class="ts flex flex-col gap-half">
-						<p class="ts flex items-center gap-quarter type-label-14-strong">
-							<Icon name="truck" size={16} /> Envío y retiro
-						</p>
-						{#if catalogo.hayEnvios}
-							{#if gratis}
-								<p class="ts type-copy-14 color-success-900">Esta compra tiene envío gratis.</p>
-							{:else}
-								<div class="hl-cp">
-									<CalcularEnvio items={[{ slug: p.slug, cantidad }]} label="Tu código postal" />
-								</div>
+				{#if p.stock > 0}<Card variant="outline" padding="sm">
+						<div class="ts flex flex-col gap-half">
+							<p class="ts flex items-center gap-quarter type-label-14-strong">
+								<Icon name="truck" size={16} /> Envío y retiro
+							</p>
+							{#if catalogo.hayEnvios}
+								{#if gratis}
+									<p class="ts type-copy-14 color-success-900">Esta compra tiene envío gratis.</p>
+								{:else}
+									<div class="hl-cp">
+										<CalcularEnvio items={[{ slug: p.slug, cantidad }]} label="Tu código postal" />
+									</div>
+								{/if}
 							{/if}
-						{/if}
-						<p class="ts flex items-center gap-quarter type-copy-14">
-							<Icon name="store" size={16} /> Retiro en el local: <strong>gratis</strong>
-						</p>
-					</div>
-				</Card>
+							<p class="ts flex items-center gap-quarter type-copy-14">
+								<Icon name="store" size={16} /> Retiro en el local: <strong>gratis</strong>
+							</p>
+						</div>
+					</Card>{/if}
 
 				<ul class="hl-confianza">
 					<li>
@@ -441,56 +486,65 @@
 					<li><Icon name="receipt-text" size={16} /> Factura A o B</li>
 				</ul>
 			</div>
-		</div>
 
-		<!-- Descripción, ficha técnica y condiciones van SIEMPRE escritas en la página (no en
+			<!-- Descripción, ficha técnica y condiciones van SIEMPRE escritas en la página (no en
 		     pestañas ni plegadas): lo que no está en el HTML, Google no lo lee, y es justo lo que
 		     la gente busca («taladro 20 V 13 mm»). -->
-		<div class="hl-detalle">
-			<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="t-desc">
-				<h2 id="t-desc" class="ts type-heading-24">Descripción</h2>
-				{#if p.descripcionHtml}
-					<!-- Viene limpia del servidor: sólo párrafos, listas, subtítulos, negrita y enlaces. -->
-					<div class="hl-descripcion">{@html p.descripcionHtml}</div>
-				{:else}
-					<div class="ts flex flex-col gap-half">
-						{#each p.descripcion as parrafo, i (i)}
-							<p class="ts type-copy-16">{parrafo}</p>
-						{/each}
-					</div>
-				{/if}
-			</section>
+			<div class="hl-texto">
+				<section class="ts flex flex-col gap-half min-w-0" aria-labelledby="t-desc">
+					<h2 id="t-desc" class="ts type-heading-24">Descripción</h2>
+					{#if p.descripcionHtml}
+						<!-- Viene limpia del servidor: sólo párrafos, listas, subtítulos, negrita y enlaces. -->
+						<div class="hl-descripcion">{@html p.descripcionHtml}</div>
+					{:else}
+						<div class="ts flex flex-col gap-half hl-descripcion">
+							{#each p.descripcion as parrafo, i (i)}
+								<p class="ts type-copy-16">{parrafo}</p>
+							{/each}
+						</div>
+					{/if}
+				</section>
 
-			<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="t-envios">
-				<h2 id="t-envios" class="ts type-heading-20">Envíos, cambios y garantía</h2>
-				<ul class="hl-condiciones">
-					<li>
-						<Icon name="truck" size={16} />
-						<span>
-							Despachamos a todo el país por correo, o lo retirás en el local sin costo.
-							<a href="/ayuda/envios">Cómo son los envíos</a>
-						</span>
-					</li>
-					<li>
-						<Icon name="rotate-ccw" size={16} />
-						<span>
-							Tenés {DIAS_DE_CAMBIO} días para cambiarlo.
-							<a href="/ayuda/cambios">Cambios y devoluciones</a>
-						</span>
-					</li>
-					<li>
-						<Icon name="shield-check" size={16} />
-						<span>
-							{textoGarantia(garantia, !!p.outlet)}{nombraGarantia(garantia)
-								? '.'
-								: ', desde la fecha de la factura.'}
-							<a href="/ayuda/garantia">Cómo funciona la garantía</a>
-						</span>
-					</li>
-				</ul>
-			</section>
+				<section class="ts flex flex-col gap-half min-w-0" aria-labelledby="t-envios">
+					<h2 id="t-envios" class="ts type-heading-20">Envíos, cambios y garantía</h2>
+					<ul class="hl-condiciones">
+						<li>
+							<Icon name="truck" size={16} />
+							<span>
+								{#if catalogo.hayEnvios}
+									Despachamos a todo el país por correo, o lo retirás en el local sin costo.
+								{:else}
+									Lo retirás en el local sin costo.
+								{/if}
+								<a href="/ayuda/envios">Cómo son los envíos</a>
+							</span>
+						</li>
+						<li>
+							<Icon name="rotate-ccw" size={16} />
+							<span>
+								Tenés {DIAS_DE_CAMBIO} días para cambiarlo.
+								<a href="/ayuda/cambios">Cambios y devoluciones</a>
+							</span>
+						</li>
+						<li>
+							<Icon name="shield-check" size={16} />
+							<span>
+								{textoGarantia(garantia, !!p.outlet)}{nombraGarantia(garantia)
+									? '.'
+									: ', desde la fecha de la factura.'}
+								<a href="/ayuda/garantia">Cómo funciona la garantía</a>
+							</span>
+						</li>
+					</ul>
+				</section>
+			</div>
 
-			<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="t-specs">
+			<section
+				class="ts flex flex-col gap-half min-w-0 hl-tecnica"
+				class:acompana
+				aria-labelledby="t-specs"
+				bind:offsetHeight={altoTecnica}
+			>
 				<h2 id="t-specs" class="ts type-heading-24">Especificaciones</h2>
 				<dl class="hl-specs">
 					{#if p.marca}
@@ -527,17 +581,29 @@
 		{/if}
 	</div>
 
-	<!-- Celular: el botón de compra queda siempre al alcance del pulgar. -->
+	<!-- El precio y la compra, siempre al alcance (ver `pasados`). -->
 	{#if disponible > 0 && !botonesALaVista}
-		<div class="hl-barra">
-			<div class="ts flex flex-col min-w-0">
-				<span class="ts type-label-12 color-subtle">
-					{cantidad}
-					{cantidad === 1 ? 'unidad' : 'unidades'}
-				</span>
-				<span class="ts type-heading-16">{formatPrecio(total)}</span>
+		<div class="hl-fija" class:pasados>
+			<div class="hl-fija-dentro">
+				<p class="ts type-label-14-strong truncate flex-1 min-w-0 max-md:hidden">{p.titulo}</p>
+				<div class="ts flex flex-col min-w-0">
+					<span class="ts type-heading-16">{formatPrecio(porTransferencia(total))}</span>
+					<span class="ts type-label-12 color-subtle">
+						{cantidad > 1 ? `${cantidad} u. ` : ''}{hayTransferencia
+							? 'con transferencia'
+							: cantidad === 1
+								? '1 unidad'
+								: ''}
+					</span>
+				</div>
+				{#if hayTransferencia}
+					<div class="ts flex flex-col max-md:hidden">
+						<span class="ts type-heading-16">{formatPrecio(total)}</span>
+						<span class="ts type-label-12 color-subtle">con Mercado Pago</span>
+					</div>
+				{/if}
+				<Button variant="primary" size="lg" onclick={() => agregar()}>Agregar al carrito</Button>
 			</div>
-			<Button variant="primary" size="lg" onclick={() => agregar()}>Agregar al carrito</Button>
 		</div>
 	{/if}
 {/if}
@@ -546,6 +612,8 @@
 	/* El contenido lo escribe HL con formato: no lleva clases. El reset del DS deja las listas
 	   sin viñeta y los títulos sin peso, así que acá se les devuelve. */
 	.hl-descripcion {
+		/* Unos 75 caracteres por renglón. */
+		max-width: 36rem;
 		font-size: 16px;
 		line-height: 1.6;
 		overflow-wrap: anywhere;
@@ -576,8 +644,35 @@
 	.hl-ficha {
 		display: grid;
 		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-		gap: var(--ts-space-double);
+		column-gap: var(--ts-space-double);
 		align-items: start;
+		/* Cada columna baja por su cuenta: la descripción sigue pegada a las fotos y la ficha técnica
+		   a la compra. La última fila absorbe lo que una columna tenga de más. */
+		grid-template-rows: auto auto auto 1fr;
+	}
+	.hl-compra {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+	.hl-texto {
+		grid-column: 1;
+		grid-row: 2 / span 3;
+		display: flex;
+		flex-direction: column;
+		gap: var(--ts-space-section);
+		min-width: 0;
+	}
+	.hl-tecnica {
+		grid-column: 2;
+		grid-row: 3 / span 2;
+	}
+	.hl-tecnica.acompana {
+		position: sticky;
+		top: 132px;
+	}
+	.hl-texto,
+	.hl-tecnica {
+		margin-top: var(--ts-space-section);
 	}
 	.hl-titulo {
 		margin: 0;
@@ -609,8 +704,17 @@
 	}
 	.hl-botones {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 		gap: var(--ts-space-half);
+	}
+	:global(.hl-niveles) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+		gap: var(--ts-space-half);
+	}
+	/* La tarjeta del Radio pide 160 px como mínimo y se saldría de su columna. */
+	:global(.hl-niveles > *) {
+		min-width: 0;
 	}
 	.hl-cp {
 		max-width: 200px;
@@ -622,28 +726,13 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		font-size: 13px;
+		font-size: 14px;
 		color: var(--color-gray-900);
 	}
 	.hl-confianza li {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-	}
-	.hl-detalle {
-		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-		gap: var(--ts-space-double);
-		align-items: start;
-	}
-	/* Descripción a la izquierda y, debajo, las condiciones; la ficha técnica a la derecha. */
-	.hl-detalle > :nth-child(1),
-	.hl-detalle > :nth-child(2) {
-		grid-column: 1;
-	}
-	.hl-detalle > :nth-child(3) {
-		grid-column: 2;
-		grid-row: 1 / span 2;
 	}
 	.hl-condiciones {
 		display: flex;
@@ -652,7 +741,7 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		font-size: 15px;
+		font-size: 14px;
 		line-height: 1.5;
 	}
 	.hl-condiciones li {
@@ -671,7 +760,6 @@
 	.hl-specs {
 		display: grid;
 		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-		column-gap: var(--ts-space-half);
 		overflow-wrap: anywhere;
 		margin: 0;
 		font-size: 14px;
@@ -683,40 +771,64 @@
 		border-bottom: 1px solid var(--color-gray-200);
 	}
 	.hl-specs dt {
+		padding-right: var(--ts-space-half);
 		color: var(--color-gray-800);
 	}
-	.hl-barra {
-		display: none;
+	.hl-fija {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 20;
+		padding: var(--ts-space-half) var(--ts-space-base);
+		padding-bottom: calc(var(--ts-space-half) + env(safe-area-inset-bottom, 0px));
+		background: var(--color-background-100);
+		border-top: 1px solid var(--color-gray-200);
 	}
-	@media (max-width: 900px) {
-		.hl-ficha,
-		.hl-detalle {
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--ts-space-section);
+	.hl-fija-dentro {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--ts-space-base);
+		max-width: 1232px;
+		margin-inline: auto;
+	}
+	/* Que la barra no tape el final de la página ni lo que se enfoca con el teclado. */
+	:global(html:has(.hl-fija)) {
+		scroll-padding-bottom: 88px;
+	}
+	:global(body:has(.hl-fija)) {
+		padding-bottom: 80px;
+	}
+	@media (min-width: 768px) {
+		.hl-fija:not(.pasados) {
+			display: none;
 		}
-		.hl-detalle > :nth-child(3) {
+	}
+	/* El mismo corte para las columnas que para el resto del sitio en el celular. */
+	@media (max-width: 767px) {
+		.hl-ficha {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+		}
+		.hl-compra,
+		.hl-texto,
+		.hl-tecnica {
 			grid-column: 1;
 			grid-row: auto;
 		}
-	}
-	@media (max-width: 767px) {
-		.hl-botones {
-			grid-template-columns: 1fr;
+		.hl-tecnica.acompana {
+			position: static;
 		}
-		.hl-barra {
-			position: fixed;
-			left: 0;
-			right: 0;
-			bottom: 0;
-			z-index: 20;
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: var(--ts-space-base);
-			padding: var(--ts-space-half) var(--ts-space-base);
-			padding-bottom: calc(var(--ts-space-half) + env(safe-area-inset-bottom, 0px));
-			background: var(--color-background-100);
-			border-top: 1px solid var(--color-gray-200);
+		.hl-compra {
+			margin-top: var(--ts-space-section);
+		}
+	}
+	@media print {
+		.hl-fija,
+		.hl-botones,
+		.hl-cantidad {
+			display: none;
 		}
 	}
 </style>

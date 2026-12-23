@@ -58,7 +58,9 @@
 						</div>
 						{#if l.unitario < l.producto.precio}
 							<p class="ts type-label-12 color-success-900">
-								Precio por cantidad: {formatPrecio(l.unitario)} c/u
+								Precio por cantidad: {formatPrecio(catalogo.porTransferencia(l.unitario))} c/u{catalogo.hayTransferencia
+									? ' con transferencia'
+									: ''}
 							</p>
 						{/if}
 						<div class="ts flex items-center justify-between gap-half">
@@ -72,7 +74,12 @@
 									onchange={(v) => carrito.poner(l.producto.slug, v || 1)}
 								/>
 							</div>
-							<span class="ts type-label-14-strong">{formatPrecio(l.subtotal)}</span>
+							<span class="ts flex flex-col align-end">
+								<span class="ts type-label-14-strong">{formatPrecio(l.subtotal)}</span>
+								{#if catalogo.hayTransferencia}
+									<span class="ts type-label-12 color-subtle">con Mercado Pago</span>
+								{/if}
+							</span>
 						</div>
 					</div>
 				</div>
@@ -83,10 +90,20 @@
 	{#snippet footer()}
 		{#if carrito.lineas.length > 0 && !carrito.cargando}
 			<div class="ts flex flex-col gap-half w-full">
-				<div class="ts flex items-center justify-between">
-					<span class="ts type-copy-14 color-subtle">Subtotal</span>
-					<span class="ts type-heading-20">{formatPrecio(carrito.subtotal)}</span>
+				<div class="ts flex items-baseline justify-between gap-half">
+					<span class="ts type-label-14-strong">
+						Subtotal{catalogo.hayTransferencia ? ' con transferencia' : ''}
+					</span>
+					<span class="ts type-heading-24">
+						{formatPrecio(catalogo.porTransferencia(carrito.subtotal))}
+					</span>
 				</div>
+				{#if catalogo.hayTransferencia}
+					<div class="ts flex items-baseline justify-between gap-half">
+						<span class="ts type-copy-14">Subtotal con Mercado Pago</span>
+						<span class="ts type-heading-16">{formatPrecio(carrito.subtotal)}</span>
+					</div>
+				{/if}
 				<Button variant="primary" size="lg" href="/pago" onclick={() => (carrito.abierto = false)}>
 					Iniciar compra
 				</Button>

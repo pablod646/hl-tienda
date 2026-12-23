@@ -33,7 +33,9 @@
 	);
 	let bajada = $derived(
 		`${productosTexto(total)} ${marca} con stock${nombres ? `: ${nombres}` : ''}. ` +
-			(data.desde ? `Desde ${formatPrecio(data.desde)}. ` : '') +
+			(data.desde
+				? `Desde ${formatPrecio(catalogo.porTransferencia(data.desde))}${catalogo.hayTransferencia ? ' con transferencia' : ''}. `
+				: '') +
 			'Envío a todo el país o retiro en el local, con garantía y factura A o B.'
 	);
 	let datos = $derived(

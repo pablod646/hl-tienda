@@ -28,7 +28,7 @@
 	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	import type { Producto } from '$lib/datos';
 	import { movimientoReducido } from '$lib/movimiento.svelte';
-	import { conTransferencia, formatPrecio, nivelesQueBajan, pctOferta } from '$lib/precio';
+	import { formatPrecio, nivelesQueBajan, pctOferta } from '$lib/precio';
 	import { marcaYModelo } from '$lib/sku';
 
 	let { producto: p }: { producto: Producto } = $props();
@@ -153,36 +153,38 @@
 			</a>
 		{/if}
 	</div>
-	<a href={`/p/${p.slug}`} class="ts flex flex-col gap-quarter p-half hl-cuerpo">
-		<div class="ts flex flex-wrap gap-quarter hl-etiquetas">
-			{#if p.outlet}
-				<Badge variant="warning" size="sm">Outlet · {p.outlet.estado}</Badge>
-			{:else if p.liquidacion}
-				<Badge variant="warning" size="sm">Outlet</Badge>
-			{/if}
-			{#if primerNivel}
-				<Badge variant="info" size="sm">Mayorista desde {primerNivel.desde} u.</Badge>
-			{/if}
-		</div>
+	<a href={`/p/${p.slug}`} class="ts flex flex-col gap-quarter p-quarter lg:p-half hl-cuerpo">
+		{#if p.outlet || p.liquidacion}
+			<div class="ts flex">
+				<Badge variant="warning" size="sm">
+					Outlet{p.outlet ? ` · ${p.outlet.estado}` : ''}
+				</Badge>
+			</div>
+		{/if}
 
 		<p class="ts type-label-12 color-subtle">{marcaYModelo(p)}</p>
 		<h3 class="ts type-copy-14 hl-dos-lineas">{p.titulo}</h3>
 
-		<!-- En oferta, el precio de siempre tachado; el de hoy en grande y el de transferencia. -->
+		<!-- En grande, lo más barato: por transferencia. Debajo, el de Mercado Pago y, en oferta, el
+		     de siempre tachado (que también es el de Mercado Pago). -->
 		<div class="ts flex flex-col">
 			{#if oferta}
 				<VisuallyHidden>Oferta, {oferta} % menos.</VisuallyHidden>
 			{/if}
-			{#if oferta && p.precioNormal}
-				<s class="ts type-copy-12 color-subtle">
-					<VisuallyHidden>Antes:</VisuallyHidden>
-					{formatPrecio(p.precioNormal)}
-				</s>
+			<span class="ts type-heading-20">
+				{formatPrecio(catalogo.porTransferencia(p.precio))}
+			</span>
+			{#if catalogo.hayTransferencia}
+				<span class="ts type-label-12 color-success-900">con transferencia</span>
+				<!-- Si no entra en un renglón, se parte entre el precio y el medio, nunca en el medio. -->
+				<span class="ts flex flex-wrap items-baseline gap-x-4 pt-4">
+					<span class="ts type-label-14-strong">{formatPrecio(p.precio)}</span>
+					<span class="ts type-label-12">con Mercado Pago</span>
+				</span>
 			{/if}
-			<span class="ts type-heading-20">{formatPrecio(p.precio)}</span>
-			{#if catalogo.pagoMpPct > 0}
-				<span class="ts type-label-12 color-success-900">
-					{formatPrecio(conTransferencia(p.precio, catalogo.pagoMpPct))} con transferencia
+			{#if oferta && p.precioNormal}
+				<span class="ts type-label-12 color-subtle">
+					antes <s>{formatPrecio(p.precioNormal)}</s>
 				</span>
 			{/if}
 			{#if catalogo.maxCuotas}
@@ -191,7 +193,8 @@
 				</span>
 			{/if}
 			{#if p.precioMl && p.precioMl > p.precio}
-				<span class="ts type-label-12 color-subtle">
+				<!-- En el celular, con oferta, alcanza con un tachado: el otro está en la ficha. -->
+				<span class={['ts type-label-12 color-subtle', oferta && 'max-md:hidden']}>
 					En Mercado Libre <s>{formatPrecio(p.precioMl)}</s>
 				</span>
 			{/if}
@@ -209,6 +212,11 @@
 			<p class="ts type-label-12 color-warning-900">
 				{p.stock === 1 ? 'Última unidad' : `Últimas ${p.stock} unidades`}
 			</p>
+		{/if}
+		{#if primerNivel}
+			<div class="ts flex">
+				<Badge variant="info" size="sm">Mayorista {primerNivel.desde}+ u.</Badge>
+			</div>
 		{/if}
 	</a>
 </Card>
@@ -302,8 +310,5 @@
 		line-clamp: 2;
 		overflow: hidden;
 		min-height: 2.8em;
-	}
-	.hl-etiquetas {
-		min-height: 22px;
 	}
 </style>

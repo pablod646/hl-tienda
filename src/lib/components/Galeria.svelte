@@ -78,12 +78,11 @@
 >
 	{#if items.length > 1 && miniaturas !== 'ninguna'}
 		<div class="hl-tira">
-			<div class="hl-miniaturas" role="tablist" aria-label="Fotos y videos del producto">
+			<div class="hl-miniaturas" role="group" aria-label="Fotos y videos del producto">
 				{#each items as it, i (it.src)}
 					<button
 						type="button"
-						role="tab"
-						aria-selected={i === actual}
+						aria-current={i === actual ? 'true' : undefined}
 						aria-label={it.tipo === 'video'
 							? `Video ${i - fotos.length + 1}`
 							: `Foto ${i + 1} de ${fotos.length}`}
@@ -261,12 +260,12 @@
 		gap: 0;
 		padding-top: var(--ts-space-half);
 	}
-	/* Cada punto es un botón: el punto se dibuja chico, pero se toca un cuadro de 18 × 24 px, sin
+	/* Cada punto es un botón: el punto se dibuja chico, pero se toca un cuadro de 24 × 24 px, sin
 	   pisarse con el de al lado. */
 	.hl-puntos button {
 		display: grid;
 		place-items: center;
-		width: 18px;
+		width: 24px;
 		height: 24px;
 		margin-block: -9px;
 		padding: 0;

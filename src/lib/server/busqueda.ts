@@ -82,11 +82,17 @@ export async function listarDireccion(
 	sp: URLSearchParams,
 	ordenRecordado: string | null | undefined
 ): Promise<ListadoServidor> {
-	const { envios } = await datosDeHl();
+	const { envios, transferencia } = await datosDeHl();
 	// El envío gratis lo define HL; sin envíos no hay, y el filtro no se ofrece.
 	const gratisDesde = envios.disponible ? envios.gratisDesde : 0;
 	const orden = ordenDe(sp.get('orden'), ordenRecordado);
-	const { resultados, filtros } = listar(v.visibles, leerFiltros(sp), orden, gratisDesde);
+	const { resultados, filtros } = listar(
+		v.visibles,
+		leerFiltros(sp),
+		orden,
+		gratisDesde,
+		transferencia ? v.catalogo.pagoMpPct : 0
+	);
 	return { orden, total: resultados.length, resultados, filtros };
 }
 
