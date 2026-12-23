@@ -431,7 +431,7 @@
 				<ul class="hl-confianza">
 					<li>
 						<Icon name="shield-check" size={16} />
-						{textoGarantia(p.outlet ? p.outlet.garantia : p.garantia)}
+						{textoGarantia(garantia, !!p.outlet)}
 					</li>
 					<li><Icon name="rotate-ccw" size={16} /> {DIAS_DE_CAMBIO} días para cambios</li>
 					<li><Icon name="receipt-text" size={16} /> Factura A o B</li>
@@ -477,7 +477,7 @@
 					<li>
 						<Icon name="shield-check" size={16} />
 						<span>
-							{textoGarantia(garantia)}{nombraGarantia(garantia)
+							{textoGarantia(garantia, !!p.outlet)}{nombraGarantia(garantia)
 								? '.'
 								: ', desde la fecha de la factura.'}
 							<a href="/ayuda/garantia">Cómo funciona la garantía</a>

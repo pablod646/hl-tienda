@@ -38,4 +38,13 @@ npm run check
   los 10 días de devolución; el envío no se declara, depende del destino) y las migas. **Descripción,
   especificaciones y condiciones van siempre escritas en la página**, nunca en pestañas ni
   plegadas: lo que no está en el HTML, Google no lo lee.
+- **`/feed.xml` es el feed de productos para Google Merchant Center** (`src/lib/feed.ts`,
+  testeado): un ítem por producto con stock y foto, con el mismo precio que la ficha (y el de
+  oferta con su vigencia), marca, modelo, estado y peso. En Merchant Center se carga como fuente
+  de datos **programada** con esa dirección; el costo de envío y la política de devoluciones se
+  configuran en la cuenta, no en el feed. No lleva código de barras (el catálogo no lo manda).
+- **Lighthouse corre solo los lunes** (Actions → «Lighthouse», también a mano y contra otra
+  dirección): mide en producción el inicio, el buscador, las marcas y una categoría, una marca y
+  una ficha tomadas del mapa del sitio. La tabla queda en el resumen de la corrida y sale en rojo
+  si alguna nota baja de los mínimos de `scripts/lighthouse-resumen.mjs`. No compila en Vercel.
 - Al abrir: dar de alta el dominio en Google Search Console y enviarle `/sitemap.xml`.

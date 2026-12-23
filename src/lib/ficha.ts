@@ -38,9 +38,19 @@ export function textoPocoStock(disponible: number): string {
 export const nombraGarantia = (garantia: string | null | undefined) =>
 	/garant[ií]a/i.test(garantia ?? '');
 
-/** «24 Meses» → «de 24 meses»; lo que ya dice «garantía» o no es un plazo queda como está. */
-export function textoGarantia(garantia: string | null | undefined): string {
-	const g = (garantia ?? '').trim().replace(/[.\s]+$/, '');
+/** La garantía de un producto que no tiene una cargada (pedido del dueño). */
+export const GARANTIA_POR_DEFECTO = '24 meses';
+
+/**
+ * «24 Meses» → «de 24 meses»; lo que ya dice «garantía» o no es un plazo queda como está. Sin
+ * garantía cargada vale la de fábrica de la tienda, salvo en una unidad de outlet (`outlet`), que
+ * tiene la suya: ahí no se promete un plazo que nadie cargó.
+ */
+export function textoGarantia(garantia: string | null | undefined, outlet = false): string {
+	const g = ((garantia ?? '').trim() || (outlet ? '' : GARANTIA_POR_DEFECTO)).replace(
+		/[.\s]+$/,
+		''
+	);
 	if (!g) return 'Garantía oficial';
 	if (nombraGarantia(g)) return g;
 	if (/^\d/.test(g) || /^(de|por)\s/i.test(g))

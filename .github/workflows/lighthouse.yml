@@ -1,0 +1,66 @@
+# Mide el sitio en producción con Lighthouse (velocidad, accesibilidad, buenas prácticas y SEO),
+# como lo vería un celular: el inicio, el buscador, las marcas, una categoría, una marca y una
+# ficha de producto (estas tres salen del mapa del sitio, así que siempre existen).
+#
+# Corre solo los lunes a la mañana y a mano (Actions → Lighthouse → Run workflow; ahí se puede
+# poner otra dirección, por ejemplo una vista previa). No compila nada en Vercel: sólo visita
+# páginas ya publicadas.
+#
+# El resultado queda en el resumen de la corrida (una tabla por página) y los informes completos,
+# como archivo adjunto. La corrida sale en rojo si alguna página baja de los mínimos de
+# `scripts/lighthouse-resumen.mjs`: GitHub avisa por mail.
+name: Lighthouse
+
+on:
+  schedule:
+    # Lunes 09:00 de Argentina.
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+    inputs:
+      sitio:
+        description: 'Dirección a medir (sin barra al final)'
+        required: false
+        default: 'https://www.herramientaslitoral.com.ar'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lighthouse
+  cancel-in-progress: true
+
+jobs:
+  medir:
+    name: Medir el sitio
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITIO: ${{ inputs.sitio || 'https://www.herramientaslitoral.com.ar' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Elegir las páginas
+        run: node scripts/lighthouse-paginas.mjs "$SITIO" > paginas.txt && cat paginas.txt
+
+      - name: Medir
+        run: |
+          args=()
+          while read -r u; do args+=("--url=$u"); done < paginas.txt
+          npx --yes @lhci/cli@0.15.1 collect "${args[@]}" --numberOfRuns=2 \
+            --settings.chromeFlags="--no-sandbox --headless=new"
+
+      - name: Resumen
+        if: always()
+        run: node scripts/lighthouse-resumen.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar los informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: .lighthouseci
+          retention-days: 30

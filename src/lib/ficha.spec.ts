@@ -31,7 +31,9 @@ describe('textos de la ficha', () => {
 		expect(textoGarantia('Garantía de fábrica.')).toBe('Garantía de fábrica');
 		expect(textoGarantia('De por vida')).toBe('Garantía de por vida');
 		expect(textoGarantia('Oficial INGCO')).toBe('Garantía: Oficial INGCO');
-		expect(textoGarantia('')).toBe('Garantía oficial');
+		expect(textoGarantia('')).toBe('Garantía de 24 meses');
+		expect(textoGarantia(null)).toBe('Garantía de 24 meses');
+		expect(textoGarantia('', true)).toBe('Garantía oficial');
 		expect(textoGarantia('Sin garantía')).toBe('Sin garantía');
 	});
 });
