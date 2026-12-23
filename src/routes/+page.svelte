@@ -41,6 +41,7 @@
 	const pantallaAncha = new MediaQuery('(min-width: 768px)', true);
 	const seVe = (pantalla: 'escritorio' | 'celular') =>
 		(pantalla === 'escritorio') === pantallaAncha.current;
+	const PUNTO = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 	// Donde no hay slides se ve el bloque fijo de siempre.
 	let claseBloqueFijo = $derived(
 		slidesCelular.length
@@ -187,12 +188,20 @@
 				class="ts absolute inset-0 w-full h-full object-cover"
 			></video>
 		{:else if s.tipo === 'video' ? s.poster : imagen}
-			<img
-				src={s.tipo === 'video' ? s.poster : imagen}
-				alt={s.titulo}
-				loading={carga}
-				class="ts absolute inset-0 w-full h-full object-cover"
-			/>
+			<!-- Los dos carruseles están en la página y uno queda escondido: en la otra pantalla esta
+			     imagen es un punto transparente, para no bajar la que no se ve. -->
+			<picture>
+				<source
+					media={pantalla === 'celular' ? '(min-width: 768px)' : '(max-width: 767.98px)'}
+					srcset={PUNTO}
+				/>
+				<img
+					src={s.tipo === 'video' ? s.poster : imagen}
+					alt={s.titulo}
+					loading={carga}
+					class="ts absolute inset-0 w-full h-full object-cover"
+				/>
+			</picture>
 		{/if}
 		{#if s.titulo || s.bajada || (s.boton && s.enlace)}
 			<div
