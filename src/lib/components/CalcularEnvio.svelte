@@ -16,7 +16,34 @@
 		label?: string;
 	} = $props();
 
+	// El código postal se recuerda en este navegador: quien ya lo escribió en una ficha no lo
+	// vuelve a escribir en la siguiente. No se manda a ningún lado más que a cotizar.
+	const CLAVE_CP = 'hl-tienda-cp';
 	let cp = $state('');
+	let leido = false;
+	$effect(() => {
+		try {
+			const guardado = localStorage.getItem(CLAVE_CP) ?? '';
+			if (cpOk(guardado)) cp = guardado;
+		} catch {
+			// Sin almacenamiento: se escribe cada vez.
+		}
+		leido = true;
+	});
+	$effect(() => {
+		const c = cp.trim();
+		if (!cpOk(c) && c !== '') return;
+		try {
+			// Borrar el campo también lo olvida (una vez leído lo guardado: arranca vacío).
+			if (c === '') {
+				if (leido) localStorage.removeItem(CLAVE_CP);
+				return;
+			}
+			localStorage.setItem(CLAVE_CP, c);
+		} catch {
+			// Idem.
+		}
+	});
 	const cot = new Cotizacion();
 	let clave = $derived(JSON.stringify(items));
 
@@ -28,7 +55,7 @@
 			return;
 		}
 		// Se espera a que deje de escribir (o de cambiar cantidades) antes de preguntar.
-		const t = setTimeout(() => cot.pedir(lista, 'domicilio', { cp: c }), 500);
+		const t = setTimeout(() => cot.pedir(lista, 'domicilio', { cp: c }, true), 500);
 		return () => clearTimeout(t);
 	});
 	$effect(() => {

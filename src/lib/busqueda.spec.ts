@@ -11,6 +11,7 @@ import {
 	MAXIMO_SLUGS,
 	ordenDe,
 	proximoFin,
+	marcasConCantidad,
 	relacionadosDe,
 	resumenDe,
 	resumir,
@@ -274,13 +275,34 @@ describe('tirasDeInicio', () => {
 });
 
 describe('relacionadosDe', () => {
-	it('otros cuatro de la misma categoría, sin el propio', () => {
-		const p = PRODUCTOS_DEMO.find((x) => x.slug === 'taladro-percutor-13mm')!;
-		const r = relacionadosDe(visibles, p);
-		expect(slugs(r)).toEqual(
-			slugs(visibles.filter((x) => x.categoria === 'electricas' && x.slug !== p.slug).slice(0, 4))
-		);
+	const p = PRODUCTOS_DEMO.find((x) => x.slug === 'taladro-percutor-13mm')!;
+	const r = relacionadosDe(visibles, p);
+
+	it('hasta cuatro de su categoría, sin el propio', () => {
 		expect(r).toHaveLength(4);
+		expect(r.every((x) => x.categoria === p.categoria && x.slug !== p.slug)).toBe(true);
+	});
+
+	it('primero los de su misma subcategoría, y dentro de cada grupo los de precio más parecido', () => {
+		const mismos = visibles.filter(
+			(x) => x.categoria === p.categoria && x.sub === p.sub && x.slug !== p.slug
+		);
+		const n = Math.min(4, p.sub ? mismos.length : 0);
+		expect(r.slice(0, n).every((x) => x.sub === p.sub)).toBe(true);
+		expect(r.slice(n).every((x) => x.sub !== p.sub || !p.sub)).toBe(true);
+		const lejos = (x: Producto) => Math.abs(x.precio - p.precio);
+		for (const grupo of [r.slice(0, n), r.slice(n)])
+			expect(grupo.map(lejos)).toEqual([...grupo.map(lejos)].sort((a, b) => a - b));
+	});
+});
+
+describe('marcasConCantidad', () => {
+	it('cada marca con sus productos, de la A a la Z, y la suma da todo lo que tiene marca', () => {
+		const m = marcasConCantidad(visibles);
+		expect(m.map((x) => x.marca)).toEqual(
+			[...m.map((x) => x.marca)].sort((a, b) => a.localeCompare(b, 'es'))
+		);
+		expect(m.reduce((s, x) => s + x.n, 0)).toBe(visibles.filter((x) => x.marca).length);
 	});
 });
 

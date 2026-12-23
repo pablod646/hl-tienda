@@ -4,8 +4,6 @@
 	// stock, envío a su código postal y el botón. Lo demás va abajo.
 	import { page } from '$app/state';
 	import {
-		Accordion,
-		AccordionItem,
 		Badge,
 		Breadcrumbs,
 		Button,
@@ -13,7 +11,6 @@
 		CardGrid,
 		EmptyState,
 		Icon,
-		Input,
 		Note,
 		NumberInput,
 		Radio,
@@ -38,7 +35,15 @@
 		totalEnCuotas
 	} from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
-	import { jsonLd, origenDe, rutaCategoria } from '$lib/sitio';
+	import { jsonLd, origenDe, rutaCategoria, rutaMarca } from '$lib/sitio';
+	import {
+		bajadaDe,
+		datosDeProducto,
+		DIAS_DE_CAMBIO,
+		nombraGarantia,
+		textoGarantia,
+		textoPocoStock
+	} from '$lib/ficha';
 
 	let { data } = $props();
 	// El servidor manda este producto completo y sus relacionados: se suman a lo que el navegador
@@ -52,7 +57,6 @@
 	let p = $derived(catalogo.porSlug(page.params.slug ?? ''));
 
 	let cantidad = $state(1);
-	let seccion = $state<string | string[]>('descripcion');
 	// Otra ficha: se vuelve a una unidad.
 	$effect(() => {
 		void p?.slug;
@@ -95,28 +99,32 @@
 	);
 	// La foto tiene que ser una dirección completa: una relativa no la levanta ninguna red.
 	let fotoCompartir = $derived(p ? new URL(imagenes(p)[0], page.url.origin).href : '');
+	// Para la vigencia del precio alcanza con el día: no hace falta el reloj que late.
+	const HOY = Date.now();
+	// Marca y modelo tienen su renglón: si la ficha los repite, no se muestran dos veces.
+	let specs = $derived(
+		(p?.specs ?? []).filter(([k]) => !/^(marca|modelo)$/i.test((k ?? '').trim()))
+	);
+	let garantia = $derived(p?.outlet ? p.outlet.garantia : p?.garantia);
+	// Lo que se lee debajo del título: el resumen, sin el título repetido adelante.
+	let bajadaVisible = $derived(p ? bajadaDe(p.resumen, p.titulo) : '');
+	let nombreCategoria = $derived.by(() => {
+		if (!p) return undefined;
+		const madre = catalogo.categoria(p.categoria)?.nombre;
+		const hija = p.sub ? catalogo.sub(p.categoria, p.sub)?.nombre : undefined;
+		return [madre, hija].filter(Boolean).join(' > ') || undefined;
+	});
 	let datosProducto = $derived(
 		p
-			? jsonLd({
-					'@context': 'https://schema.org',
-					'@type': 'Product',
-					name: p.titulo,
-					description: bajada,
-					image: imagenes(p).map((f) => new URL(f, page.url.origin).href),
-					sku: skuPublico(p.sku),
-					...(p.marca ? { brand: { '@type': 'Brand', name: p.marca } } : {}),
-					offers: {
-						'@type': 'Offer',
-						url: direccion,
-						priceCurrency: 'ARS',
-						price: p.precio,
-						availability:
-							p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-						itemCondition: p.outlet
-							? 'https://schema.org/UsedCondition'
-							: 'https://schema.org/NewCondition'
-					}
-				})
+			? jsonLd(
+					datosDeProducto(p, {
+						direccion,
+						fotos: imagenes(p).map((f) => new URL(f, page.url.origin).href),
+						bajada,
+						categoria: nombreCategoria,
+						ahora: HOY
+					})
+				)
 			: ''
 	);
 	// Las migas, para que Google las muestre en el resultado en lugar de la dirección.
@@ -138,6 +146,21 @@
 	});
 	let enCarrito = $derived(p ? carrito.cantidadDe(p.slug) : 0);
 	let disponible = $derived(p ? Math.max(0, p.stock - enCarrito) : 0);
+
+	// En el celular hay una barra fija con el botón de compra: sobra mientras los botones de la
+	// ficha están a la vista (eran tres botones de comprar juntos).
+	let botones = $state<HTMLElement | null>(null);
+	let botonesALaVista = $state(true);
+	$effect(() => {
+		if (!botones || typeof IntersectionObserver === 'undefined') return;
+		const o = new IntersectionObserver(([e]) => (botonesALaVista = e.isIntersecting));
+		o.observe(botones);
+		return () => o.disconnect();
+	});
+	// Contra Mercado Libre se compara lo más barato que se puede pagar acá.
+	let mejorPrecio = $derived(
+		catalogo.pagoMpPct > 0 ? conTransferencia(unitario, catalogo.pagoMpPct) : unitario
+	);
 
 	function agregar(irAPagar = false) {
 		if (!p) return;
@@ -198,9 +221,7 @@
 							}
 						]
 					: []),
-				...(p.marca
-					? [{ label: p.marca, href: `/buscar?marca=${encodeURIComponent(p.marca)}` }]
-					: []),
+				...(p.marca ? [{ label: p.marca, href: rutaMarca(p.marca) || undefined }] : []),
 				{ label: skuPublico(p.sku), active: true }
 			]}
 		/>
@@ -228,7 +249,9 @@
 						</span>
 					</div>
 					<h1 class="hl-titulo">{p.titulo}</h1>
-					<p class="ts type-copy-16 color-subtle">{p.resumen}</p>
+					{#if bajadaVisible}
+						<p class="ts type-copy-16 color-subtle">{bajadaVisible}</p>
+					{/if}
 				</div>
 
 				{#if p.outlet}
@@ -245,7 +268,9 @@
 							En Mercado Libre <s>{formatPrecio(p.precioMl)}</s>
 							{#if p.stock > 0}
 								<span class="ts type-label-14 color-success-900">
-									· Ahorrás {formatPrecio(p.precioMl - unitario)} contra Mercado Libre
+									· Ahorrás {catalogo.pagoMpPct > 0 ? 'hasta ' : ''}{formatPrecio(
+										p.precioMl - mejorPrecio
+									)}
 								</span>
 							{/if}
 						</p>
@@ -365,15 +390,15 @@
 								{#if p.outlet}
 									Unidad única
 								{:else if disponible <= 5}
-									¡Quedan {disponible}!
+									{textoPocoStock(disponible)}
 								{:else}
 									<Icon name="check" size={14} /> Stock disponible
 								{/if}
 							</p>
 						</div>
-						<div class="hl-botones">
+						<div class="hl-botones" bind:this={botones}>
 							<Button variant="primary" size="lg" onclick={() => agregar(true)}>
-								Comprar ahora · {formatPrecio(total)}
+								Comprar ahora
 							</Button>
 							<Button variant="secondary" size="lg" onclick={() => agregar()}>
 								{#snippet prefix()}<Icon name="shopping-cart" size={18} />{/snippet}
@@ -405,51 +430,85 @@
 
 				<ul class="hl-confianza">
 					<li>
-						<Icon name="shield-check" size={16} /> Garantía {p.outlet
-							? `de ${p.outlet.garantia}`
-							: p.garantia
-								? `de ${p.garantia}`
-								: 'oficial'}
+						<Icon name="shield-check" size={16} />
+						{textoGarantia(garantia, !!p.outlet)}
 					</li>
-					<li><Icon name="rotate-ccw" size={16} /> 30 días para cambios</li>
+					<li><Icon name="rotate-ccw" size={16} /> {DIAS_DE_CAMBIO} días para cambios</li>
 					<li><Icon name="receipt-text" size={16} /> Factura A o B</li>
 				</ul>
 			</div>
 		</div>
 
+		<!-- Descripción, ficha técnica y condiciones van SIEMPRE escritas en la página (no en
+		     pestañas ni plegadas): lo que no está en el HTML, Google no lo lee, y es justo lo que
+		     la gente busca («taladro 20 V 13 mm»). -->
 		<div class="hl-detalle">
-			<Accordion bind:value={seccion} multiple>
-				<AccordionItem value="descripcion" title="Descripción">
-					{#if p.descripcionHtml}
-						<!-- Viene limpia del servidor: sólo párrafos, listas, subtítulos, negrita y enlaces. -->
-						<div class="hl-descripcion">{@html p.descripcionHtml}</div>
-					{:else}
-						<div class="ts flex flex-col gap-half">
-							{#each p.descripcion as parrafo (parrafo)}
-								<p class="ts type-copy-16">{parrafo}</p>
-							{/each}
-						</div>
-					{/if}
-				</AccordionItem>
-				<AccordionItem value="specs" title="Especificaciones">
-					<dl class="hl-specs">
-						<dt>Modelo</dt>
-						<dd>{skuPublico(p.sku)}</dd>
-						{#each p.specs as [k, v] (k)}
-							<dt>{k}</dt>
-							<dd>{v}</dd>
+			<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="t-desc">
+				<h2 id="t-desc" class="ts type-heading-24">Descripción</h2>
+				{#if p.descripcionHtml}
+					<!-- Viene limpia del servidor: sólo párrafos, listas, subtítulos, negrita y enlaces. -->
+					<div class="hl-descripcion">{@html p.descripcionHtml}</div>
+				{:else}
+					<div class="ts flex flex-col gap-half">
+						{#each p.descripcion as parrafo, i (i)}
+							<p class="ts type-copy-16">{parrafo}</p>
 						{/each}
-						<dt>Peso del bulto</dt>
-						<dd>{String(p.peso).replace('.', ',')} kg</dd>
-					</dl>
-				</AccordionItem>
-				<AccordionItem value="envios" title="Envíos, cambios y garantía">
-					<p class="ts type-copy-16">
-						Despachamos a todo el país por correo, o lo retirás en el local sin costo. Tenés 30 días
-						para cambiarlo y la garantía corre desde la fecha de la factura.
-					</p>
-				</AccordionItem>
-			</Accordion>
+					</div>
+				{/if}
+			</section>
+
+			<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="t-envios">
+				<h2 id="t-envios" class="ts type-heading-20">Envíos, cambios y garantía</h2>
+				<ul class="hl-condiciones">
+					<li>
+						<Icon name="truck" size={16} />
+						<span>
+							Despachamos a todo el país por correo, o lo retirás en el local sin costo.
+							<a href="/ayuda/envios">Cómo son los envíos</a>
+						</span>
+					</li>
+					<li>
+						<Icon name="rotate-ccw" size={16} />
+						<span>
+							Tenés {DIAS_DE_CAMBIO} días para cambiarlo.
+							<a href="/ayuda/cambios">Cambios y devoluciones</a>
+						</span>
+					</li>
+					<li>
+						<Icon name="shield-check" size={16} />
+						<span>
+							{textoGarantia(garantia, !!p.outlet)}{nombraGarantia(garantia)
+								? '.'
+								: ', desde la fecha de la factura.'}
+							<a href="/ayuda/garantia">Cómo funciona la garantía</a>
+						</span>
+					</li>
+				</ul>
+			</section>
+
+			<section class="ts flex flex-col gap-base min-w-0" aria-labelledby="t-specs">
+				<h2 id="t-specs" class="ts type-heading-24">Especificaciones</h2>
+				<dl class="hl-specs">
+					{#if p.marca}
+						<dt>Marca</dt>
+						<dd>
+							{#if rutaMarca(p.marca)}
+								<a href={rutaMarca(p.marca)}>{p.marca}</a>
+							{:else}
+								{p.marca}
+							{/if}
+						</dd>
+					{/if}
+					<dt>Modelo</dt>
+					<dd>{skuPublico(p.sku)}</dd>
+					{#each specs as [k, v], i (i)}
+						<dt>{k}</dt>
+						<dd>{v}</dd>
+					{/each}
+					<dt>Peso del bulto</dt>
+					<dd>{String(p.peso).replace('.', ',')} kg</dd>
+				</dl>
+			</section>
 		</div>
 
 		{#if relacionados.length > 0}
@@ -465,7 +524,7 @@
 	</div>
 
 	<!-- Celular: el botón de compra queda siempre al alcance del pulgar. -->
-	{#if disponible > 0}
+	{#if disponible > 0 && !botonesALaVista}
 		<div class="hl-barra">
 			<div class="ts flex flex-col min-w-0">
 				<span class="ts type-label-12 color-subtle">
@@ -568,11 +627,48 @@
 		gap: 6px;
 	}
 	.hl-detalle {
-		max-width: 820px;
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		gap: var(--ts-space-double);
+		align-items: start;
+	}
+	/* Descripción a la izquierda y, debajo, las condiciones; la ficha técnica a la derecha. */
+	.hl-detalle > :nth-child(1),
+	.hl-detalle > :nth-child(2) {
+		grid-column: 1;
+	}
+	.hl-detalle > :nth-child(3) {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+	.hl-condiciones {
+		display: flex;
+		flex-direction: column;
+		gap: var(--ts-space-half);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 15px;
+		line-height: 1.5;
+	}
+	.hl-condiciones li {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+	}
+	.hl-condiciones :global(svg) {
+		flex-shrink: 0;
+		margin-top: 3px;
+	}
+	.hl-condiciones a,
+	.hl-specs a {
+		text-decoration: underline;
 	}
 	.hl-specs {
 		display: grid;
-		grid-template-columns: minmax(120px, 220px) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		column-gap: var(--ts-space-half);
+		overflow-wrap: anywhere;
 		margin: 0;
 		font-size: 14px;
 	}
@@ -589,9 +685,14 @@
 		display: none;
 	}
 	@media (max-width: 900px) {
-		.hl-ficha {
+		.hl-ficha,
+		.hl-detalle {
 			grid-template-columns: minmax(0, 1fr);
 			gap: var(--ts-space-section);
+		}
+		.hl-detalle > :nth-child(3) {
+			grid-column: 1;
+			grid-row: auto;
 		}
 	}
 	@media (max-width: 767px) {

@@ -88,6 +88,8 @@
 	let conDescripcion = $derived(
 		page.url.pathname.startsWith('/p/') ||
 			page.url.pathname.startsWith('/ayuda/') ||
+			page.url.pathname.startsWith('/marca/') ||
+			page.url.pathname === '/marcas' ||
 			page.url.pathname === '/buscar' ||
 			page.url.pathname === '/arrepentimiento'
 	);
@@ -155,6 +157,7 @@
 			<div class="ts flex flex-col gap-half">
 				<p class="ts type-label-14-strong">Comprar</p>
 				<a class="ts type-copy-14 color-subtle" href="/buscar">Todos los productos</a>
+				<a class="ts type-copy-14 color-subtle" href="/marcas">Marcas</a>
 				{#if catalogo.hayOfertas}
 					<a class="ts type-copy-14 color-subtle" href="/buscar?ofertas=1">Ofertas</a>
 				{/if}

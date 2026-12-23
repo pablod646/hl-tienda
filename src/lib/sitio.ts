@@ -52,6 +52,21 @@ export function seIndexa(url: URL): boolean {
 export const rutaCategoria = (cat: string, sub?: string) =>
 	`/buscar?cat=${encodeURIComponent(cat)}${sub ? `&sub=${encodeURIComponent(sub)}` : ''}`;
 
+/** La marca como va en una dirección: «Black & Decker» → `black-decker`. */
+export const slugMarca = (marca: string) =>
+	marca
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+
+/** La página de una marca: se indexa (los filtros de /buscar, no). '' si no hay con qué armarla. */
+export const rutaMarca = (marca: string) => {
+	const slug = slugMarca(marca);
+	return slug ? `/marca/${slug}` : '';
+};
+
 /** JSON para un <script type="application/ld+json">: un «<» cerraría la etiqueta, se escapa. */
 export const jsonLd = (dato: unknown) =>
 	`<script type="application/ld+json">${JSON.stringify(dato).replace(/</g, '\\u003c')}</` +

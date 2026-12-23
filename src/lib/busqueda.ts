@@ -12,6 +12,7 @@ import type { Producto } from './datos';
 import { chica } from './foto';
 import { entraEnRango, leerRango, type RangoPrecio } from './filtroPrecio';
 import { conOfertaVigente, pctOferta } from './precio';
+import { slugMarca } from './sitio';
 import { buscar } from './sku';
 
 // ─── Qué se manda al navegador ───
@@ -310,11 +311,53 @@ export function tirasDeInicio(visibles: Producto[]): Tiras {
 
 // ─── Los relacionados de la ficha ───
 
+/** Cuántos relacionados muestra la ficha. */
+export const RELACIONADOS = 4;
+
+/**
+ * Otros productos para quien mira ése: primero los de su misma subcategoría (un taladro al lado
+ * de un taladro, no de una amoladora) y, si no alcanzan, los del resto de su categoría. Dentro de
+ * cada grupo, los de precio más parecido: son los que de verdad compiten con el que se mira.
+ */
 export function relacionadosDe(
 	visibles: Producto[],
-	p: Pick<Producto, 'slug' | 'categoria'>
+	p: Pick<Producto, 'slug' | 'categoria'> & Partial<Pick<Producto, 'sub' | 'precio'>>
 ): Producto[] {
-	return visibles.filter((x) => x.categoria === p.categoria && x.slug !== p.slug).slice(0, 4);
+	const otros = visibles.filter((x) => x.categoria === p.categoria && x.slug !== p.slug);
+	const cerca = (l: Producto[]) =>
+		p.precio
+			? [...l].sort((a, b) => Math.abs(a.precio - p.precio!) - Math.abs(b.precio - p.precio!))
+			: l;
+	const mismos = p.sub ? otros.filter((x) => x.sub === p.sub) : [];
+	const resto = otros.filter((x) => !mismos.includes(x));
+	return [...cerca(mismos), ...cerca(resto)].slice(0, RELACIONADOS);
+}
+
+// ─── Las páginas de marca ───
+
+/**
+ * Las marcas de lo que se lista, con cuántos productos tiene cada una, de la A a la Z. Una por
+ * dirección: «Black+Decker» y «Black & Decker» son la misma página (se muestra el nombre con más
+ * productos), y una marca que no da dirección no figura.
+ */
+export function marcasConCantidad(
+	visibles: Producto[]
+): { marca: string; slug: string; n: number }[] {
+	const porSlug = new Map<string, Map<string, number>>();
+	for (const p of visibles) {
+		const slug = p.marca ? slugMarca(p.marca) : '';
+		if (!slug) continue;
+		const nombres = porSlug.get(slug) ?? new Map<string, number>();
+		nombres.set(p.marca, (nombres.get(p.marca) ?? 0) + 1);
+		porSlug.set(slug, nombres);
+	}
+	return [...porSlug]
+		.map(([slug, nombres]) => ({
+			slug,
+			marca: [...nombres].sort((a, b) => b[1] - a[1])[0][0],
+			n: [...nombres.values()].reduce((s, x) => s + x, 0)
+		}))
+		.sort((a, b) => a.marca.localeCompare(b.marca, 'es'));
 }
 
 // ─── Pedir productos por su dirección (carrito, vistos) ───
