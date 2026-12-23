@@ -17,6 +17,7 @@
 		RadioGroup
 	} from '@taishods/ui';
 	import Galeria from '$lib/components/Galeria.svelte';
+	import PrecargaImagen from '$lib/components/PrecargaImagen.svelte';
 	import ProductoCard from '$lib/components/ProductoCard.svelte';
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes, imagenesGrandes } from '$lib/catalogo.svelte';
@@ -170,6 +171,9 @@
 		else carrito.abierto = true;
 	}
 </script>
+
+<!-- La foto grande de la galería es lo primero que se ve. -->
+<PrecargaImagen src={p ? imagenesGrandes(p)[0] : null} />
 
 <svelte:head>
 	<title>{p ? `${p.titulo} — Herramientas Litoral` : 'Producto no encontrado'}</title>
