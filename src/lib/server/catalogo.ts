@@ -159,7 +159,7 @@ async function leerBase(con: Conexion): Promise<void> {
 	await avisarLeyendo(true);
 	try {
 		const [filas, cats] = await Promise.all([
-			leer<any>(base, clave, sitio, 'catalogo', 'select=*&order=publicada_en.desc'),
+			leer<any>(base, clave, sitio, 'catalogo', 'select=*&order=publicada_en.desc,id'),
 			leer<any>(base, clave, sitio, 'catalogo_categorias', 'select=*&order=orden,nombre')
 		]);
 		const v = { en, filas, cats };

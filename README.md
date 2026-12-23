@@ -18,6 +18,15 @@ npm run dev
 npm run check
 ```
 
+## Gasto en Vercel
+
+- **Una rama no compila sola**: Vercel compila producción (`main`) y los commits que llevan
+  `[preview]` en el mensaje (Settings → Build and Deployment → Ignored Build Step). Para una vista
+  previa, poner esa marca en el último commit que se sube.
+- **La copia compartida del catálogo va en dos partes** (`src/lib/server/copia.ts`): el contenido
+  se escribe sólo si cambió; la hora y el stock, en cada lectura. La Runtime Cache se cobra por cada
+  8 KB escritos: algo que cambie seguido va en la marca, no en el contenido.
+
 ## Google (indexación)
 
 - **`PUBLIC_SITIO_URL`** es el dominio definitivo (`https://…`, sin barra al final). Se carga
