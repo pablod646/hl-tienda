@@ -1,12 +1,22 @@
 // ─── El código que ve el cliente ───
 // En HL el SKU lleva delante un prefijo interno por marca (`30-` es Ingco). Al cliente no le
-// dice nada: busca y lee el código de fábrica, sin el prefijo.
+// dice nada: busca y lee el código de fábrica, sin el prefijo. Tampoco el `*` del final, que en
+// HL marca los productos con IVA de 10,5 %.
 import type { Producto } from './datos';
 
 /** `30-id7118-4` → `ID7118-4`. Sólo se quita un prefijo numérico seguido de guión. */
+const sinPrefijo = (sku: string) => sku.replace(/^\d+-/, '').toUpperCase();
+
+/** El modelo que ve el cliente: `30-dog17690*` → `DOG17690`. */
 export function skuPublico(sku: string): string {
-	return sku.replace(/^\d+-/, '').toUpperCase();
+	return sinPrefijo(sku).replace(/\*+$/, '');
 }
+
+/**
+ * El identificador en Google Merchant, que conserva el `*`: si cambia, Google da de baja el
+ * producto y lo toma como uno nuevo, sin su historial. No se muestra en ningún lado.
+ */
+export const skuParaGoogle = sinPrefijo;
 
 /** «Ingco · ID7118-4»; sin marca cargada, sólo el modelo (sin un punto suelto adelante). */
 export function marcaYModelo(p: Pick<Producto, 'marca' | 'sku'>): string {

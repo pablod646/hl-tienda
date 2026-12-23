@@ -7,7 +7,7 @@
 //
 // El costo de envío no va acá: depende del destino y se configura en la cuenta de Merchant Center.
 import type { Categoria, Producto } from './datos';
-import { skuPublico } from './sku';
+import { skuParaGoogle, skuPublico } from './sku';
 
 const xml = (s: string) =>
 	s
@@ -36,7 +36,7 @@ function condicion(p: Pick<Producto, 'outlet'>): 'new' | 'refurbished' | 'used' 
 export function idsDeFeed(productos: Pick<Producto, 'sku' | 'slug'>[]): string[] {
 	const usados = new Set<string>();
 	return productos.map((p) => {
-		let id = skuPublico(p.sku).slice(0, 50);
+		let id = skuParaGoogle(p.sku).slice(0, 50);
 		if (!id || usados.has(id.toLowerCase())) id = p.slug.slice(0, 50);
 		usados.add(id.toLowerCase());
 		return id;
