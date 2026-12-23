@@ -8,7 +8,7 @@ import { browser } from '$app/environment';
 import { chica, grande } from './foto';
 import { RESUMEN_VACIO, type Resumen } from './busqueda';
 import type { Categoria, Producto } from './datos';
-import { conOfertaVigente, type OpcionCuotas } from './precio';
+import { conOfertaVigente, conTransferencia, type OpcionCuotas } from './precio';
 import { reloj } from './reloj.svelte';
 
 class Catalogo {
@@ -78,8 +78,15 @@ class Catalogo {
 
 	marcas = $derived(this.#resumen.marcas);
 
-	/** % que se ahorra pagando al contado o por transferencia (el cargo de Mercado Pago). */
+	/** % que se ahorra pagando con transferencia (el cargo de Mercado Pago). */
 	pagoMpPct = $state(0);
+	#transferencia = $state(true);
+	/** Hay un precio con transferencia distinto del de Mercado Pago, y hoy se puede pagar así. */
+	hayTransferencia = $derived(this.#transferencia && this.pagoMpPct > 0);
+	/** Lo que se paga con transferencia por ese monto; el mismo monto si hoy no se ofrece. */
+	porTransferencia(monto: number) {
+		return this.hayTransferencia ? conTransferencia(monto, this.pagoMpPct) : monto;
+	}
 
 	/** Si hoy se hacen envíos (lo dice HL: tiene conectado un transportista). */
 	hayEnvios = $state(false);
@@ -106,6 +113,7 @@ class Catalogo {
 		demo: boolean;
 		caido?: boolean;
 		pagoMpPct?: number;
+		transferencia?: boolean;
 		envios?: {
 			disponible: boolean;
 			gratisDesde: number;
@@ -137,6 +145,7 @@ class Catalogo {
 		};
 		this.puntosEnvio = d.envios?.puntos === 'cotizacion' ? 'cotizacion' : 'sucursales';
 		this.pagoMpPct = d.pagoMpPct ?? 0;
+		this.#transferencia = d.transferencia ?? true;
 		this.#resumen = d.resumen ?? RESUMEN_VACIO;
 		this.categorias = d.categorias;
 		this.demo = d.demo;

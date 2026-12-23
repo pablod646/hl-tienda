@@ -443,7 +443,9 @@
 		{/if}
 
 		<div class="ts flex flex-col gap-half">
-			<p class="ts type-label-14-strong">Precio</p>
+			<p class="ts type-label-14-strong">
+				Precio{catalogo.hayTransferencia ? ' con transferencia' : ''}
+			</p>
 			{#if hayPrecios || escribirRango(rango)}
 				{#if paradas.length >= 3}
 					<!-- El aire de los costados es para que la manija no quede contra el borde del panel. -->
@@ -609,7 +611,7 @@
 				</EmptyState>
 			{:else}
 				<!-- Columnas fijas: con auto-fit, un único resultado se estira a todo el ancho. -->
-				<CardGrid columns={{ base: 2, md: 3, lg: 4 }}>
+				<CardGrid columns={{ base: 2, lg: 4 }}>
 					{#each mostrados as p, i (p.slug)}
 						<ProductoCardDiferida producto={p} inmediata={i < TANDA} />
 					{/each}

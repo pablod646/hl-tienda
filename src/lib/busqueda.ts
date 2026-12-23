@@ -11,7 +11,7 @@
 import type { Producto } from './datos';
 import { chica } from './foto';
 import { entraEnRango, leerRango, type RangoPrecio } from './filtroPrecio';
-import { conOfertaVigente, pctOferta } from './precio';
+import { conOfertaVigente, conTransferencia, pctOferta } from './precio';
 import { slugMarca } from './sitio';
 import { buscar } from './sku';
 
@@ -183,13 +183,17 @@ type Grupo = 'categoria' | 'sub' | 'marca' | 'precio' | Beneficio;
 /**
  * Los resultados de /buscar, ordenados, y los datos de sus filtros.
  * `visibles`: lo que se lista (ver `listables`). `gratisDesde`: 0 = no hay envío gratis.
+ * `pctTransferencia`: el filtro de precio mira el precio que destaca la tarjeta, el de
+ * transferencia (0 = es uno solo).
  */
 export function listar(
 	visibles: Producto[],
 	f: Filtros,
 	orden: Orden,
-	gratisDesde: number
+	gratisDesde: number,
+	pctTransferencia = 0
 ): Listado {
+	const destacado = (p: Producto) => conTransferencia(p.precio, pctTransferencia);
 	const base = buscar(visibles, f.q);
 	// Los beneficios: cada uno, qué productos cumple.
 	const cumple: Record<Beneficio, (p: Producto) => boolean> = {
@@ -204,7 +208,7 @@ export function listar(
 		// Contar otra categoría no mira las subcategorías: elegirla las suelta.
 		(sin === 'sub' || sin === 'categoria' || f.subs.length === 0 || f.subs.includes(p.sub ?? '')) &&
 		(sin === 'marca' || f.marcas.length === 0 || f.marcas.includes(p.marca)) &&
-		(sin === 'precio' || entraEnRango(p.precio, f.rango)) &&
+		(sin === 'precio' || entraEnRango(destacado(p), f.rango)) &&
 		BENEFICIOS.every((b) => sin === b || !f[b] || cumple[b](p));
 
 	const lista = base.filter((p) => pasa(p));
@@ -231,7 +235,7 @@ export function listar(
 		base.filter((p) => pasa(p, 'marca')),
 		(p) => p.marca
 	);
-	const precios = base.filter((p) => pasa(p, 'precio')).map((p) => p.precio);
+	const precios = base.filter((p) => pasa(p, 'precio')).map(destacado);
 	const positivos = precios.filter((n) => n > 0);
 	const minimo = (l: number[]) => l.reduce((a, b) => Math.min(a, b), Infinity);
 	const maximo = (l: number[]) => l.reduce((a, b) => Math.max(a, b), -Infinity);

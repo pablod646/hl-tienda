@@ -13,6 +13,11 @@
 		carrito.lineas.map((l) => ({ slug: l.producto.slug, cantidad: l.cantidad }))
 	);
 	let costoEnvio = $state<number | null>(null);
+	let total = $derived(carrito.subtotal + (costoEnvio ?? 0));
+	// Mientras no se calculó el envío, el total no lo incluye: se dice.
+	let sinEnvio = $derived(
+		catalogo.hayEnvios && !carrito.envioGratis && costoEnvio === null ? ', sin envío' : ''
+	);
 </script>
 
 <svelte:head><title>Carrito — Herramientas Litoral</title></svelte:head>
@@ -86,21 +91,22 @@
 							{#if enOferta && l.producto.precioNormal}
 								<p class="ts flex items-center flex-wrap gap-quarter type-label-12 color-subtle">
 									<Badge variant="danger" fill="solid" size="sm">Oferta −{enOferta} %</Badge>
-									Precio de la tienda <s>{formatPrecio(l.producto.precioNormal)}</s>
+									{catalogo.hayTransferencia ? 'Con Mercado Pago, antes' : 'Antes'}
+									<s>{formatPrecio(l.producto.precioNormal)}</s>
 								</p>
 							{/if}
 							{#if l.unitario < l.producto.precio}
 								<p class="ts type-label-12 color-success-900">
-									Precio por cantidad: {formatPrecio(l.unitario)} c/u (antes {formatPrecio(
-										l.producto.precio
-									)})
+									Precio por cantidad: {formatPrecio(catalogo.porTransferencia(l.unitario))} c/u{catalogo.hayTransferencia
+										? ' con transferencia'
+										: ''}
 								</p>
 							{/if}
 							{#if proximo && proximo.desde <= l.producto.stock && precioEnNivel(l.producto, proximo) < l.unitario}
 								<p class="ts type-label-12 color-subtle">
 									Con {proximo.desde} unidades, cada una a {formatPrecio(
-										precioEnNivel(l.producto, proximo)
-									)}.
+										catalogo.porTransferencia(precioEnNivel(l.producto, proximo))
+									)}{catalogo.hayTransferencia ? ' con transferencia' : ''}.
 								</p>
 							{/if}
 							<div class="ts flex flex-wrap items-center justify-between gap-half">
@@ -116,7 +122,12 @@
 										/>
 									</div>
 								</div>
-								<span class="ts type-heading-16">{formatPrecio(l.subtotal)}</span>
+								<span class="ts flex flex-col align-end ms-auto">
+									<span class="ts type-heading-16">{formatPrecio(l.subtotal)}</span>
+									{#if catalogo.hayTransferencia}
+										<span class="ts type-label-12 color-subtle">con Mercado Pago</span>
+									{/if}
+								</span>
 							</div>
 						</div>
 					</div>
@@ -158,11 +169,27 @@
 							Retirando en el local no pagás envío. Lo elegís al comprar.
 						</p>
 					{/if}
-					<div class="ts flex items-baseline justify-between">
-						<span class="ts type-label-14-strong">Total</span>
-						<span class="ts type-heading-24">
-							{formatPrecio(carrito.subtotal + (costoEnvio ?? 0))}
-						</span>
+					<div class="ts flex flex-col gap-half">
+						{#if catalogo.hayTransferencia}
+							<div class="ts flex justify-between gap-half type-copy-14 color-success-900">
+								<span>Descuento por transferencia</span>
+								<span>−{formatPrecio(total - catalogo.porTransferencia(total))}</span>
+							</div>
+						{/if}
+						<div class="ts flex items-baseline justify-between gap-half">
+							<span class="ts type-label-14-strong">
+								Total{catalogo.hayTransferencia ? ' con transferencia' : ''}{sinEnvio}
+							</span>
+							<span class="ts type-heading-24">
+								{formatPrecio(catalogo.porTransferencia(total))}
+							</span>
+						</div>
+						{#if catalogo.hayTransferencia}
+							<div class="ts flex items-baseline justify-between gap-half">
+								<span class="ts type-copy-14">Total con Mercado Pago{sinEnvio}</span>
+								<span class="ts type-heading-16">{formatPrecio(total)}</span>
+							</div>
+						{/if}
 					</div>
 					<Button variant="primary" size="lg" href="/pago">Iniciar compra</Button>
 					<Button variant="ghost" href="/buscar">Seguir comprando</Button>

@@ -158,6 +158,15 @@ describe('listar: lo mismo que hacía /buscar en el navegador', () => {
 		expect(resultados).toHaveLength(18);
 	});
 
+	it('el filtro de precio mira el precio con transferencia, el que destaca la tarjeta', () => {
+		const p = { ...PRODUCTOS_DEMO[0], precio: 2700, oferta: undefined };
+		const f = leerFiltros(new URLSearchParams('precio=-2600'));
+		expect(listar([p], f, 'relevancia', 0).resultados).toHaveLength(0);
+		const { resultados, filtros } = listar([p], f, 'relevancia', 0, 8);
+		expect(resultados).toHaveLength(1);
+		expect(filtros.precio.min).toBe(2484);
+	});
+
 	it('no lista lo que no tiene stock', () => {
 		const sinStock = PRODUCTOS_DEMO.map((p, i) => (i === 0 ? { ...p, stock: 0 } : p));
 		expect(slugs(listables(sinStock, AHORA))).not.toContain(PRODUCTOS_DEMO[0].slug);

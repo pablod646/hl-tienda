@@ -6,8 +6,8 @@ import type { LayoutServerLoad } from './$types';
 export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) => {
 	// El navegador vuelve a pedirlo (`invalidate`) cuando lo que tiene quedó viejo: ver +layout.svelte.
 	depends('tienda:catalogo');
-	const [{ catalogo, resumen }, { envios, cuotas, apariencia, cuentas, contacto, datosCuenta }] =
-		await Promise.all([leerVigente(), datosDeHl()]);
+	const [{ catalogo, resumen }, deHl] = await Promise.all([leerVigente(), datosDeHl()]);
+	const { envios, cuotas, apariencia, cuentas, transferencia, contacto, datosCuenta } = deHl;
 	// Para que `hooks.server.ts` conteste 503: la página se dibuja igual, con el aviso.
 	locals.catalogoCaido = catalogo.caido;
 	// Los productos NO van acá: cada página trae los que muestra (ver `$lib/server/busqueda`).
@@ -22,6 +22,7 @@ export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) 
 		demo: catalogo.demo,
 		caido: catalogo.caido,
 		pagoMpPct: catalogo.pagoMpPct,
+		transferencia,
 		resumen,
 		envios,
 		cuotas,

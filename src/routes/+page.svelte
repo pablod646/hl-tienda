@@ -121,11 +121,11 @@
 			});
 		else
 			b.push({ icono: 'store', titulo: 'Retiro en el local', detalle: 'Gratis, con tu documento' });
-		if (catalogo.pagoMpPct > 0)
+		if (catalogo.hayTransferencia)
 			b.push({
 				icono: 'landmark',
-				titulo: `${pct(catalogo.pagoMpPct)} % menos al transferir`,
-				detalle: 'Pagando al contado o por transferencia'
+				titulo: `${pct(catalogo.pagoMpPct)} % menos con transferencia`,
+				detalle: 'Que pagando con Mercado Pago'
 			});
 		if (catalogo.maxCuotas)
 			b.push({

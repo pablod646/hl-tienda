@@ -165,7 +165,7 @@
 						value: `/p/${p.slug}`,
 						label: p.titulo,
 						description: marcaYModelo(p),
-						meta: formatPrecio(p.precio),
+						meta: formatPrecio(catalogo.porTransferencia(p.precio)),
 						group: 'Productos'
 					}))
 				]

@@ -138,7 +138,7 @@ export function diaDeFin(hasta: string, ahora: number): string {
 }
 
 /**
- * Lo que se paga al contado o por transferencia: el precio del sitio (el de Mercado Pago) sin
+ * Lo que se paga con transferencia: el precio del sitio (el de Mercado Pago) sin
  * el cargo de ese pago. `pct` es `catalogo.pagoMpPct`; aplicado al precio principal devuelve
  * exactamente el precio limpio que se cargó en HL.
  */

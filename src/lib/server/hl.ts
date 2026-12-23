@@ -72,6 +72,8 @@ export type DeHl = {
 	apariencia: Apariencia;
 	/** Si se pueden crear cuentas y entrar (HL tiene que poder mandar mails). */
 	cuentas: boolean;
+	/** Si hoy se puede pagar por transferencia (en HL están cargados los datos de la cuenta). */
+	transferencia: boolean;
 	/** WhatsApp y mail de la tienda (se cargan en HL). Lo que falta viene en null. */
 	contacto: Contacto;
 	/** Si HL ya guarda direcciones y toma la factura con CUIT (si no, el pago no los ofrece). */
@@ -82,6 +84,8 @@ let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 let ultimaApariencia: Apariencia | null = null;
 // Lo mismo con el contacto: que no desaparezca del pie por un fallo de un momento.
 let ultimoContacto: Contacto | null = null;
+// Y con la transferencia: que los precios no cambien por un fallo de un momento.
+let ultimaTransferencia = true;
 
 /**
  * Si HL hace envíos hoy (tiene conectado un transportista) y desde qué monto de productos
@@ -107,6 +111,7 @@ export async function datosDeHl(): Promise<DeHl> {
 		envios?: Partial<Envios>;
 		cuotas?: unknown;
 		apariencia?: unknown;
+		medios?: { transferencia?: unknown } | null;
 		cuentas?: { disponible?: unknown; datos?: unknown };
 		contacto?: unknown;
 	}>('/api/tienda/pedidos');
@@ -135,8 +140,11 @@ export async function datosDeHl(): Promise<DeHl> {
 		r.status === 200
 			? (ultimoContacto = leerContacto(r.cuerpo?.contacto))
 			: (ultimoContacto ?? SIN_CONTACTO);
+	// Sólo si HL dice que no la ofrece: el precio destacado del sitio es el de transferencia.
+	if (r.status === 200) ultimaTransferencia = r.cuerpo?.medios?.transferencia !== false;
+	const transferencia = ultimaTransferencia;
 	const datosCuenta = r.status === 200 && r.cuerpo?.cuentas?.datos === true;
-	const valor = { envios, cuotas, apariencia, cuentas, contacto, datosCuenta };
+	const valor = { envios, cuotas, apariencia, cuentas, transferencia, contacto, datosCuenta };
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
 	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };
 	return valor;

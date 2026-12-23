@@ -793,7 +793,7 @@
 											value="transferencia"
 											label="Transferencia bancaria"
 											description={catalogo.pagoMpPct > 0
-												? `${pctTexto} % menos. Te guardamos los productos 48 horas.`
+												? `Pagás ${formatPrecio(conTransferencia(baseDto, catalogo.pagoMpPct))} (${pctTexto} % menos). Te guardamos los productos 48 horas.`
 												: 'Te guardamos los productos 48 horas.'}
 										/>
 									{/if}
@@ -819,13 +819,6 @@
 												/>
 											{/each}
 										</RadioGroup>
-										<p class="ts type-copy-12 color-subtle">
-											{#if catalogo.pagoMpPct > 0}
-												Precio de contado o por transferencia: {formatPrecio(
-													conTransferencia(baseDto, catalogo.pagoMpPct)
-												)}.
-											{/if}
-										</p>
 									</div>
 								{/if}
 								<Note variant="info">
@@ -930,12 +923,18 @@
 							</div>
 						{/if}
 					</div>
-					<div class="ts flex items-baseline justify-between">
-						<span class="ts type-label-14-strong">Total</span>
+					<div class="ts flex items-baseline justify-between gap-half">
+						<span class="ts type-label-14-strong">
+							Total {opcionCuotas
+								? `en ${opcionCuotas.cuotas} cuotas`
+								: pago === 'transferencia'
+									? 'con transferencia'
+									: 'con Mercado Pago'}
+						</span>
 						<span class="ts type-heading-24">{formatPrecio(total)}</span>
 					</div>
 					<p class="ts flex items-center gap-quarter type-label-12 color-subtle">
-						<Icon name="lock" size={14} /> Compra protegida. Precios finales con IVA.
+						<Icon name="lock" size={14} /> Compra protegida. Precios con IVA incluido.
 					</p>
 				</div>
 			</Card>
