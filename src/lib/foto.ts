@@ -6,19 +6,35 @@
 //
 // La original se usa para compartir y para Google (las redes no abren AVIF), para una foto que
 // todavía no tiene las copias y para un navegador que no las abre (`volverAOriginal`).
+//
+// **Las copias se piden al dominio de la tienda** (`/fotos/chicas/<ruta>.avif`, que sirve
+// `src/routes/fotos`): el almacenamiento es otro dominio, y abrirle una conexión aparte demoraba
+// la primera foto. La original se sigue pidiendo al almacenamiento, así que la vuelta atrás de
+// `volverAOriginal` no depende de esa ruta.
 const BASE = '/object/public/tienda/';
-const COPIA = /(\/object\/public\/tienda\/)(?:chicas|grandes)\/(.+)\.avif$/;
+const PROPIA = '/fotos/';
+const COPIA = /^\/fotos\/(?:chicas|grandes)\/(.+)\.avif$/;
 
-const copia = (url: string, carpeta: 'chicas' | 'grandes') =>
-	url.includes(BASE) ? url.replace(BASE, `${BASE}${carpeta}/`) + '.avif' : url;
+// Dónde está el almacenamiento (`https://….supabase.co/storage/v1/object/public/tienda/`): se
+// aprende de la primera original que pasa por acá, para poder volver de una copia a su original.
+// Es uno solo por sitio, así que no importa que lo compartan todos los pedidos del servidor.
+let almacen = '';
+
+function copia(url: string, carpeta: 'chicas' | 'grandes') {
+	const corte = url.indexOf(BASE);
+	if (corte < 0) return url;
+	almacen = url.slice(0, corte + BASE.length);
+	return `${PROPIA}${carpeta}/${url.slice(corte + BASE.length)}.avif`;
+}
 
 export const chica = (url: string) => copia(url, 'chicas');
 export const grande = (url: string) => copia(url, 'grandes');
 /** La foto original de una copia; una que ya es original queda igual. */
-export const original = (url: string) => url.replace(COPIA, '$1$2');
+export const original = (url: string) =>
+	almacen && COPIA.test(url) ? url.replace(COPIA, `${almacen}$1`) : url;
 /** La chica de una grande (la miniatura de la galería); una original queda igual. */
 export const chicaDeGrande = (url: string) =>
-	COPIA.test(url) ? url.replace(`${BASE}grandes/`, `${BASE}chicas/`) : url;
+	url.startsWith(`${PROPIA}grandes/`) ? url.replace(`${PROPIA}grandes/`, `${PROPIA}chicas/`) : url;
 
 function cambiar(img: EventTarget | null) {
 	if (!(img instanceof HTMLImageElement)) return;
