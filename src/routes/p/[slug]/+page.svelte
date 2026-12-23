@@ -33,6 +33,7 @@
 		nivelesQueBajan,
 		precioUnitario,
 		proximoNivel,
+		sinImpuestos,
 		totalEnCuotas
 	} from '$lib/precio';
 	import { skuPublico } from '$lib/sku';
@@ -180,6 +181,8 @@
 	let hayTransferencia = $derived(catalogo.hayTransferencia);
 	const porTransferencia = (monto: number) => catalogo.porTransferencia(monto);
 	let mejorPrecio = $derived(porTransferencia(unitario));
+	// Obligatorio por ley, en letra más chica: el neto del precio que se destaca.
+	let neto = $derived(p ? sinImpuestos(mejorPrecio, p.iva) : null);
 
 	function agregar(irAPagar = false) {
 		if (!p) return;
@@ -338,6 +341,11 @@
 					<p class="ts type-copy-14 color-subtle">
 						{hayTransferencia ? 'Precios' : 'Precio'} con IVA incluido
 					</p>
+					{#if neto !== null}
+						<p class="ts type-copy-12 color-subtle">
+							Precio sin impuestos nacionales: {formatPrecio(neto)}
+						</p>
+					{/if}
 					<!-- Cuánto le queda a la oferta: debajo del precio que se paga, sin partir los escalones. -->
 					{#if oferta && p.oferta && p.stock > 0}
 						<OfertaReloj hasta={p.oferta.hasta} variante="ficha" />
