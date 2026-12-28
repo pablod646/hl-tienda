@@ -36,6 +36,15 @@ describe('itemDeFeed', () => {
 		expect(campo(base, 'g:condition')).toEqual(['new']);
 		expect(campo(base, 'g:sale_price')).toEqual([]);
 		expect(campo(base, 'g:identifier_exists')).toEqual([]);
+		expect(campo(base, 'g:gtin')).toEqual([]);
+	});
+
+	it('el agotado va como sin stock y el código de barras, cuando lo hay', () => {
+		expect(campo({ ...base, stock: 0 }, 'g:availability')).toEqual(['out_of_stock']);
+		expect(campo({ ...base, gtin: '7790001000019' }, 'g:gtin')).toEqual(['7790001000019']);
+		const sinMarca = { ...base, marca: '' };
+		expect(campo(sinMarca, 'g:identifier_exists')).toEqual(['no']);
+		expect(campo({ ...sinMarca, gtin: '7790001000019' }, 'g:identifier_exists')).toEqual([]);
 	});
 
 	it('con oferta: el precio de siempre, el de oferta y hasta cuándo', () => {
