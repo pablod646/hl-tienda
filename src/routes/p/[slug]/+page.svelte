@@ -124,6 +124,8 @@
 						fotos: imagenes(p).map((f) => new URL(f, page.url.origin).href),
 						bajada,
 						categoria: nombreCategoria,
+						// La misma condición que la etiqueta «Envío gratis» de la tarjeta.
+						envioGratis: catalogo.envioGratisDesde > 0 && p.precio >= catalogo.envioGratisDesde,
 						ahora: HOY
 					})
 				)

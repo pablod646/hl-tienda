@@ -107,6 +107,8 @@ function mismoProducto(texto: string, productos: Producto[]): Producto | null {
 
 /** Adónde va una dirección de la tienda anterior; null si no es una, o si no hay nada parecido. */
 export async function destinoDeVieja(pathname: string): Promise<string | null> {
+	// La portada de la tienda anterior.
+	if (/^\/home\/?$/i.test(pathname)) return '/';
 	const vieja = leerVieja(pathname);
 	if (!vieja) return null;
 	const v = await leerVigente();

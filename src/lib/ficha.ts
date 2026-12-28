@@ -94,14 +94,18 @@ export type ContextoDeFicha = {
 	bajada: string;
 	/** El nombre de su categoría, como lo ve el cliente («Eléctricas > Taladros»). */
 	categoria?: string;
+	/** Si este producto solo ya alcanza el envío gratis (la etiqueta «Envío gratis» de la tarjeta). */
+	envioGratis?: boolean;
 	ahora: number;
 };
 
 /**
  * El producto como lo entiende Google (schema.org/Product): nombre, fotos, marca, modelo, la
  * ficha técnica, precio con su vigencia, si hay stock y la devolución. No se declara nada que la
- * tienda no cumpla siempre: el envío (depende del código postal y de la forma de entrega) no va,
- * y una unidad de outlet no declara devolución.
+ * tienda no cumpla siempre: el envío depende del código postal y de la forma de entrega, así que
+ * sólo se declara cuando es gratis (`envioGratis`); y una unidad de outlet no declara devolución.
+ * La devolución es la del arrepentimiento: por correo y sin costo para el cliente (lo paga la
+ * tienda, ley 24.240 art. 34).
  */
 export function datosDeProducto(p: Producto, c: ContextoDeFicha): Record<string, unknown> {
 	const modelo = skuPublico(p.sku);
@@ -137,9 +141,20 @@ export function datosDeProducto(p: Producto, c: ContextoDeFicha): Record<string,
 							'@type': 'MerchantReturnPolicy',
 							applicableCountry: 'AR',
 							returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-							merchantReturnDays: DIAS_DE_DEVOLUCION
+							merchantReturnDays: DIAS_DE_DEVOLUCION,
+							returnMethod: 'https://schema.org/ReturnByMail',
+							returnFees: 'https://schema.org/FreeReturn'
 						}
-					})
+					}),
+			...(c.envioGratis
+				? {
+						shippingDetails: {
+							'@type': 'OfferShippingDetails',
+							shippingRate: { '@type': 'MonetaryAmount', value: 0, currency: 'ARS' },
+							shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'AR' }
+						}
+					}
+				: {})
 		}
 	};
 }

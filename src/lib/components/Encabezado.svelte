@@ -51,7 +51,9 @@
 	let oscuro = $state(false);
 
 	// La cuenta: con sesión, un menú con el nombre; sin sesión, «Ingresar» (sólo si la tienda
-	// ofrece cuentas). Al entrar se vuelve a la página en la que estaba.
+	// ofrece cuentas). Al entrar se vuelve a la página en la que estaba: eso se agrega recién al
+	// hacer clic. En el enlace no va, porque Google encontraba una dirección de ingreso distinta
+	// por cada página del sitio (700 «bloqueadas por robots.txt» en Search Console).
 	let formSalir = $state<HTMLFormElement>();
 	let saludo = $derived.by(() => {
 		const nombre = String(page.data.cliente?.nombre ?? '')
@@ -59,12 +61,15 @@
 			.split(/\s+/)[0];
 		return nombre ? `Hola, ${nombre}` : 'Mi cuenta';
 	});
-	let ingresar = $derived.by(() => {
+	function irAIngresar(e: MouseEvent) {
+		// Con Ctrl, ⌘ o el botón del medio se abre en otra pestaña: ahí va sin «volver».
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+			return;
 		const aca = page.url.pathname + page.url.search;
-		return aca === '/' || aca.startsWith('/cuenta')
-			? '/cuenta/ingresar'
-			: `/cuenta/ingresar?volver=${encodeURIComponent(aca)}`;
-	});
+		if (aca === '/' || aca.startsWith('/cuenta')) return;
+		e.preventDefault();
+		void goto(`/cuenta/ingresar?volver=${encodeURIComponent(aca)}`);
+	}
 
 	$effect(() => {
 		oscuro = document.documentElement.classList.contains('dark');
@@ -268,7 +273,7 @@
 				</Menu>
 				<form method="POST" action="/cuenta/salir" bind:this={formSalir} hidden></form>
 			{:else if page.data.cuentas}
-				<Button variant="ghost" aria-label="Ingresar" href={ingresar}>
+				<Button variant="ghost" aria-label="Ingresar" href="/cuenta/ingresar" onclick={irAIngresar}>
 					{#snippet prefix()}<Icon name="user" size={20} />{/snippet}
 					<span class="hl-cuenta-texto">Ingresar</span>
 				</Button>
