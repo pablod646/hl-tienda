@@ -16,8 +16,8 @@ export function sitioUrl(): string {
 /** Origen para armar direcciones completas: el dominio definitivo o, sin él, el que se visita. */
 export const origenDe = (url: URL) => sitioUrl() || url.origin;
 
-/** Carrito, pago, pedidos y cuenta: nunca van a Google. */
-export const RUTAS_PRIVADAS = ['/carrito', '/pago', '/pedido', '/cuenta', '/envio'];
+/** Carrito, pago, pedidos, cuenta y favoritos: nunca van a Google. */
+export const RUTAS_PRIVADAS = ['/carrito', '/pago', '/pedido', '/cuenta', '/envio', '/favoritos'];
 
 export const esPrivada = (pathname: string) =>
 	RUTAS_PRIVADAS.some((r) => pathname === r || pathname.startsWith(r + '/'));

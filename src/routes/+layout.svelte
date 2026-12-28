@@ -10,6 +10,7 @@
 	import PantallaError from '$lib/components/PantallaError.svelte';
 	import { carrito, PEDIDO_EN_CURSO } from '$lib/carrito.svelte';
 	import { catalogo } from '$lib/catalogo.svelte';
+	import { favoritos } from '$lib/favoritos.svelte';
 	import { volverAOriginal } from '$lib/foto';
 	import { reloj } from '$lib/reloj.svelte';
 	import { origenDe, sinCatalogo } from '$lib/sitio';
@@ -60,6 +61,8 @@
 	$effect(volverAOriginal);
 
 	$effect(() => carrito.cargar());
+	// Los favoritos: de la cuenta si alguien entró, y si no los de este navegador.
+	$effect(() => favoritos.iniciar(!!data.cliente && !!data.favoritos));
 
 	// Sin catálogo (la base no contestó) cada página muestra el aviso en lugar de su contenido,
 	// salvo la de un pedido, que no lo necesita. «Ver mi pedido» sólo si hay uno en curso.

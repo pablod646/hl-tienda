@@ -24,6 +24,7 @@
 	import { catalogo, imagenes, imagenesGrandes } from '$lib/catalogo.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
 	import Compartir from '$lib/components/Compartir.svelte';
+	import Favorito from '$lib/components/Favorito.svelte';
 	import { vistos } from '$lib/vistos.svelte';
 
 	import {
@@ -289,6 +290,7 @@
 							</span>
 						</div>
 						<div class="ts flex flex-shrink-0 gap-quarter print:hidden">
+							{#if data.favoritos}<Favorito slug={p.slug} titulo={p.titulo} />{/if}
 							<Compartir titulo={p.titulo} {direccion} />
 						</div>
 					</div>

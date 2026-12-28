@@ -15,6 +15,8 @@
 	} from '@taishods/ui';
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import { carrito } from '$lib/carrito.svelte';
+	import { favoritosTexto } from '$lib/favoritos';
+	import { favoritos } from '$lib/favoritos.svelte';
 	import { formatPrecio } from '$lib/precio';
 	import { marcaYModelo } from '$lib/sku';
 	import MenuCategorias from './MenuCategorias.svelte';
@@ -223,14 +225,31 @@
 		</div>
 
 		<div class="hl-acciones">
-			<Button
-				variant="ghost"
-				shape="square"
-				aria-label={oscuro ? 'Pasar a modo claro' : 'Pasar a modo oscuro'}
-				onclick={alternarTema}
-			>
-				{#if oscuro}<Icon name="sun" size={20} />{:else}<Icon name="moon" size={20} />{/if}
-			</Button>
+			<!-- En el celular el modo claro/oscuro va al pie del panel de categorías: acá no entra. -->
+			<div class="hl-tema">
+				<Button
+					variant="ghost"
+					shape="square"
+					aria-label={oscuro ? 'Pasar a modo claro' : 'Pasar a modo oscuro'}
+					onclick={alternarTema}
+				>
+					{#if oscuro}<Icon name="sun" size={20} />{:else}<Icon name="moon" size={20} />{/if}
+				</Button>
+			</div>
+			{#if page.data.favoritos}
+				<Button
+					variant="ghost"
+					href="/favoritos"
+					aria-label={favoritos.contador > 0
+						? `Favoritos, ${favoritosTexto(favoritos.contador)}`
+						: 'Favoritos'}
+				>
+					{#snippet prefix()}<Icon name="heart" size={20} />{/snippet}
+					{#if favoritos.contador > 0}
+						<Badge size="sm">{favoritos.contador}</Badge>
+					{/if}
+				</Button>
+			{/if}
 			{#if page.data.cliente}
 				<Menu placement="bottom-end" ariaLabel="Mi cuenta">
 					{#snippet trigger(attrs)}
@@ -251,6 +270,12 @@
 						{#snippet icon()}<Icon name="package" size={16} />{/snippet}
 						Mis pedidos
 					</MenuItem>
+					{#if page.data.favoritos}
+						<MenuItem href="/favoritos">
+							{#snippet icon()}<Icon name="heart" size={16} />{/snippet}
+							Mis favoritos
+						</MenuItem>
+					{/if}
 					<MenuItem href="/cuenta/datos">
 						{#snippet icon()}<Icon name="id-card" size={16} />{/snippet}
 						Mis datos
@@ -366,6 +391,10 @@
 				<span class="ts type-copy-16 flex-1">Ver todas las categorías</span>
 				<Icon name="chevron-right" size={16} />
 			</a>
+			<button type="button" class="hl-menu-item" onclick={alternarTema}>
+				{#if oscuro}<Icon name="sun" size={20} />{:else}<Icon name="moon" size={20} />{/if}
+				<span class="ts type-copy-16 flex-1">{oscuro ? 'Modo claro' : 'Modo oscuro'}</span>
+			</button>
 		</nav>
 	{/if}
 </Drawer>
@@ -450,8 +479,9 @@
 		.hl-menu {
 			display: block;
 		}
-		/* En el celular las categorías van en el panel lateral. */
-		.hl-solo-escritorio {
+		/* En el celular las categorías van en el panel lateral, y el modo claro/oscuro también. */
+		.hl-solo-escritorio,
+		.hl-tema {
 			display: none;
 		}
 		.hl-buscador {

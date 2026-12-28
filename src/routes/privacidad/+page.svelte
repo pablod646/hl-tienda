@@ -67,7 +67,9 @@
 	<h2 class="ts type-heading-20">Cookies</h2>
 	<p class="ts type-copy-16">
 		Usamos sólo las cookies que el sitio necesita para funcionar: las de tu sesión, si entraste a tu
-		cuenta. El carrito queda guardado en tu navegador. No usamos cookies de publicidad.
+		cuenta. El carrito queda guardado en tu navegador, y los favoritos también mientras no entres a
+		tu cuenta: con la cuenta, los guardamos nosotros para que los veas en todos tus dispositivos y
+		se borran si la das de baja. No usamos cookies de publicidad.
 	</p>
 	<p class="ts type-copy-16">
 		Para saber cuántas visitas tiene la tienda y qué páginas se ven más usamos Vercel Web Analytics,
