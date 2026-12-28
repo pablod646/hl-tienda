@@ -6,7 +6,14 @@
 	//
 	// Sólo para lo que se ve SIN bajar: precargar de más le saca lugar a lo demás.
 	// `media`: cuando la imagen es de un solo tamaño de pantalla (los carruseles del inicio).
-	let { src, media }: { src: string | null | undefined; media?: string } = $props();
+	// `srcset` y `sizes`: los mismos de la imagen, cuando ofrece más de un tamaño; si no coinciden,
+	// el navegador baja dos veces.
+	let {
+		src,
+		media,
+		srcset,
+		sizes
+	}: { src: string | null | undefined; media?: string; srcset?: string; sizes?: string } = $props();
 </script>
 
 <svelte:head>
@@ -18,6 +25,8 @@
 			href={src}
 			type={/\.avif(\?|$)/i.test(src) ? 'image/avif' : undefined}
 			{media}
+			imagesrcset={srcset}
+			imagesizes={srcset ? sizes : undefined}
 			fetchpriority="high"
 		/>
 	{/if}

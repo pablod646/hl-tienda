@@ -4,6 +4,8 @@ export type SlidePortada = {
 	tipo: 'imagen' | 'video' | 'texto';
 	imagen: string | null;
 	imagenCelular: string | null;
+	/** La misma, en 640 px, si HL ya la hizo: el navegador elige según la pantalla. */
+	imagenCelularChica?: string | null;
 	video: string | null;
 	poster: string | null;
 	titulo: string;

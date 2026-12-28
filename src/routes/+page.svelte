@@ -52,7 +52,24 @@
 				: pantalla === 'celular'
 					? s.imagenCelular || s.imagen
 					: s.imagen;
+	// La imagen del celular en dos tamaños, cuando HL ya hizo la chica: el navegador elige según
+	// el ancho y la densidad de la pantalla. `TAMANO`: lo que ocupa el slide en el celular.
+	const TAMANO_CELULAR = 'calc(100vw - 56px)';
+	const tamanosDe = (s: SlidePortada | undefined, pantalla: 'escritorio' | 'celular') =>
+		s && pantalla === 'celular' && s.tipo === 'imagen' && s.imagenCelular && s.imagenCelularChica
+			? `${s.imagenCelularChica} 640w, ${s.imagenCelular} 1080w`
+			: undefined;
 	const PUNTO = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+	// Las imágenes de los slides que no se ven al entrar se piden recién cuando la página terminó
+	// de cargar: con `loading="lazy"` solo, el navegador las bajaba igual (están al lado de la
+	// primera) y le sacaban ancho de banda a la que sí se ve. Faltan 6 s para que el carrusel gire.
+	let restoDeSlides = $state(false);
+	$effect(() => {
+		const pedir = () => (restoDeSlides = true);
+		if (document.readyState === 'complete') pedir();
+		else addEventListener('load', pedir, { once: true });
+		return () => removeEventListener('load', pedir);
+	});
 	// Donde no hay slides se ve el bloque fijo de siempre.
 	let claseBloqueFijo = $derived(
 		slidesCelular.length
@@ -175,14 +192,21 @@
 	</Grid>
 {/snippet}
 
-<PrecargaImagen src={imagenDe(slidesCelular[0], 'celular')} media="(max-width: 767.98px)" />
+<PrecargaImagen
+	src={imagenDe(slidesCelular[0], 'celular')}
+	media="(max-width: 767.98px)"
+	srcset={tamanosDe(slidesCelular[0], 'celular')}
+	sizes={TAMANO_CELULAR}
+/>
 <PrecargaImagen src={imagenDe(slidesEscritorio[0], 'escritorio')} media="(min-width: 768px)" />
 
 {#snippet slide(s: SlidePortada, pantalla: 'escritorio' | 'celular', i: number)}
 	{@const imagen = pantalla === 'celular' ? s.imagenCelular || s.imagen : s.imagen}
-	<!-- La primera carga ya; las demás, cuando hace falta. Sin marco propio (borde, esquinas ni
-	     recorte): la contención es la del Carousel. -->
-	{@const carga = i === 0 ? 'eager' : 'lazy'}
+	<!-- La primera carga ya; las demás, cuando la página terminó de cargar (ver `restoDeSlides`):
+	     ahí se piden de una, para que estén cuando el carrusel gire. Sin marco propio (borde,
+	     esquinas ni recorte): la contención es la del Carousel. -->
+	{@const carga = i === 0 || restoDeSlides ? 'eager' : 'lazy'}
+	{@const tamanos = i === 0 || restoDeSlides ? tamanosDe(s, pantalla) : undefined}
 	<div class={['ts relative', pantalla === 'celular' ? 'aspect-square' : 'hl-portada-ancha']}>
 		{#if s.tipo === 'texto'}
 			<div
@@ -209,10 +233,16 @@
 					media={pantalla === 'celular' ? '(min-width: 768px)' : '(max-width: 767.98px)'}
 					srcset={PUNTO}
 				/>
+				<!-- `width` y `height`: sólo la proporción, para que el navegador le guarde el lugar. -->
 				<img
-					src={s.tipo === 'video' ? s.poster : imagen}
+					src={i === 0 || restoDeSlides ? (s.tipo === 'video' ? s.poster : imagen) : PUNTO}
+					srcset={tamanos}
+					sizes={tamanos ? TAMANO_CELULAR : undefined}
 					alt={s.titulo}
+					width={pantalla === 'celular' ? 1024 : 1536}
+					height={pantalla === 'celular' ? 1024 : 512}
 					loading={carga}
+					decoding={i === 0 ? undefined : 'async'}
 					fetchpriority={i === 0 ? 'high' : undefined}
 					class="ts absolute inset-0 w-full h-full object-cover"
 				/>
@@ -267,6 +297,7 @@
 		loop={lista.length > 1}
 		showIndicators={lista.length > 1}
 		ambilight={apariencia.ambilight.portada && seVe(pantalla) ? 'live' : false}
+		class={lista.length > 1 ? 'hl-sin-salto hl-sin-salto-puntos' : ''}
 	>
 		{#each lista as s, i (s.id)}
 			<CarouselSlide label={s.titulo || `Slide ${i + 1}`}>
@@ -407,6 +438,11 @@
 					showIndicators={carruselCategorias.indicador === 'puntos'}
 					loop={carruselCategorias.vuelta}
 					autoplay={carruselCategorias.pasa_solo * 1000}
+					class={catalogo.categoriasVisibles.length > 0
+						? carruselCategorias.indicador === 'puntos'
+							? 'hl-sin-salto hl-sin-salto-puntos'
+							: 'hl-sin-salto'
+						: ''}
 				>
 					{#each catalogo.categoriasVisibles as c (c.slug)}
 						{@const foto = catalogo.fotoDeCategoria.get(c.slug)}

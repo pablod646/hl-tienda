@@ -25,3 +25,19 @@ html {
 .hl-raiz {
 	display: contents;
 }
+
+/* El Carousel del DS se dibuja en el servidor sin flechas ni puntos y dejando asomar la
+   diapositiva vecina (así se usa sin JavaScript); al arrancar en el navegador aparecen los
+   controles y la diapositiva se ensancha, y todo lo de abajo se corre (Google lo mide como
+   «cambios de diseño»). Mientras no arrancó, se le guarda el lugar: 32 px de las flechas y 24 px
+   de los puntos, más los 6 px que los separan del riel. Sólo en carruseles de más de una
+   diapositiva: con una sola, los controles no aparecen nunca. */
+.hl-sin-salto:has(> .carousel-controls[hidden]) {
+	padding-block-start: 38px;
+}
+.hl-sin-salto.hl-sin-salto-puntos:has(> .carousel-controls[hidden]) {
+	padding-block-end: 30px;
+}
+.hl-sin-salto:has(> .carousel-controls[hidden]) > .carousel-track {
+	--_asomo: 0px;
+}
