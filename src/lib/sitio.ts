@@ -16,8 +16,16 @@ export function sitioUrl(): string {
 /** Origen para armar direcciones completas: el dominio definitivo o, sin él, el que se visita. */
 export const origenDe = (url: URL) => sitioUrl() || url.origin;
 
-/** Carrito, pago, pedidos y cuenta: nunca van a Google. */
-export const RUTAS_PRIVADAS = ['/carrito', '/pago', '/pedido', '/cuenta', '/envio'];
+/** Carrito, pago, pedidos, cuenta y favoritos: nunca van a Google. */
+export const RUTAS_PRIVADAS = [
+	'/carrito',
+	'/pago',
+	'/pedido',
+	'/cuenta',
+	'/envio',
+	'/favoritos',
+	'/avisos'
+];
 
 export const esPrivada = (pathname: string) =>
 	RUTAS_PRIVADAS.some((r) => pathname === r || pathname.startsWith(r + '/'));
@@ -26,8 +34,9 @@ export const esPrivada = (pathname: string) =>
 export const esPedido = (pathname: string) => pathname.startsWith('/pedido/');
 
 /**
- * Las páginas que se dibujan sin el catálogo: el pedido, la cuenta, los textos legales, la ayuda
- * y el botón de arrepentimiento. Con el catálogo caído se puede entrar a la cuenta igual.
+ * Las páginas que se dibujan sin el catálogo: el pedido, la cuenta, los textos legales, la ayuda,
+ * el botón de arrepentimiento y la baja de los avisos de stock. Con el catálogo caído se puede
+ * entrar a la cuenta igual.
  */
 export const sinCatalogo = (pathname: string) =>
 	esPedido(pathname) ||
@@ -36,6 +45,7 @@ export const sinCatalogo = (pathname: string) =>
 	pathname === '/terminos' ||
 	pathname === '/privacidad' ||
 	pathname === '/arrepentimiento' ||
+	pathname === '/avisos/baja' ||
 	pathname.startsWith('/ayuda/');
 
 /**

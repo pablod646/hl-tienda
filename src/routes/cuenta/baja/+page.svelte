@@ -76,7 +76,10 @@
 			<div class="ts flex flex-col gap-half">
 				<p class="ts type-copy-14">Al dar de baja la cuenta:</p>
 				<ul class="ts flex flex-col gap-quarter type-copy-14 list-disc ps-base">
-					<li>Cerramos tu sesión en todos los dispositivos y borramos tus datos de la cuenta.</li>
+					<li>
+						Cerramos tu sesión en todos los dispositivos y borramos tus datos de la cuenta y tus
+						favoritos.
+					</li>
 					<li>
 						Tus pedidos no se borran: son comprobantes de compra. Los seguís viendo con el enlace
 						del mail de cada uno, pero ya no en una lista.

@@ -23,6 +23,10 @@
 	import { carrito } from '$lib/carrito.svelte';
 	import { catalogo, imagenes, imagenesGrandes } from '$lib/catalogo.svelte';
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
+	import Compartir from '$lib/components/Compartir.svelte';
+	import Favorito from '$lib/components/Favorito.svelte';
+	import AvisoStock from '$lib/components/AvisoStock.svelte';
+	import { avisos } from '$lib/avisos.svelte';
 	import { vistos } from '$lib/vistos.svelte';
 
 	import {
@@ -67,6 +71,8 @@
 	// Para «Vistos recientemente» del inicio (queda en este navegador).
 	$effect(() => {
 		if (p && p.stock > 0) vistos.anotar(p.slug);
+		// Volvió a tener stock: el aviso que recordaba este navegador ya se cumplió.
+		if (p && p.stock > 0) avisos.olvidar(p.slug);
 	});
 
 	let oferta = $derived(p ? pctOferta(p) : null);
@@ -272,17 +278,25 @@
 
 			<div class="ts flex flex-col gap-base min-w-0 hl-compra">
 				<div class="ts flex flex-col gap-half">
-					<div class="ts flex flex-wrap items-center gap-quarter">
-						{#if p.outlet}
-							<Badge variant="warning">Outlet · {p.outlet.estado}</Badge>
-						{:else if p.liquidacion}
-							<Badge variant="warning">Outlet</Badge>
-						{/if}
-						{#if oferta}<Badge variant="danger" fill="solid">Oferta −{oferta} %</Badge>{/if}
-						<span class="ts type-label-12 color-subtle">
-							{p.marca ? p.marca + ' · ' : ''}Modelo {skuPublico(p.sku)}
-							{#if p.vendidos > 0}· {p.vendidos} vendidos{/if}
-						</span>
+					<!-- Las acciones de la publicación quedan quietas a la derecha: lo de la izquierda
+					     envuelve en su propio espacio. Están siempre, también sin stock. -->
+					<div class="ts flex items-center gap-half">
+						<div class="ts flex flex-wrap items-center gap-quarter flex-1 min-w-0">
+							{#if p.outlet}
+								<Badge variant="warning">Outlet · {p.outlet.estado}</Badge>
+							{:else if p.liquidacion}
+								<Badge variant="warning">Outlet</Badge>
+							{/if}
+							{#if oferta}<Badge variant="danger" fill="solid">Oferta −{oferta} %</Badge>{/if}
+							<span class="ts type-label-12 color-subtle">
+								{p.marca ? p.marca + ' · ' : ''}Modelo {skuPublico(p.sku)}
+								{#if p.vendidos > 0}· {p.vendidos} vendidos{/if}
+							</span>
+						</div>
+						<div class="ts flex flex-shrink-0 gap-quarter print:hidden">
+							{#if data.favoritos}<Favorito slug={p.slug} titulo={p.titulo} />{/if}
+							<Compartir titulo={p.titulo} {direccion} />
+						</div>
 					</div>
 					<h1 class="hl-titulo">{p.titulo}</h1>
 					{#if bajadaVisible}
@@ -464,6 +478,9 @@
 								Agregar al carrito
 							</Button>
 						</div>
+					{:else if !p.outlet && data.avisos}
+						<!-- Sin stock: en lugar de los botones de compra. Una unidad única no vuelve. -->
+						<AvisoStock slug={p.slug} />
 					{/if}
 				</div>
 

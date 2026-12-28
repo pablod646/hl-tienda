@@ -9,7 +9,7 @@
 	// repetirlo.
 	//
 	// Cada foto se pide recién cuando hace falta: al cargar, sólo la primera; al acercar el mouse
-	// o el dedo, también las vecinas de la que se está mirando. Mientras una foto baja, su cuadro
+	// o al deslizar con el dedo, también las vecinas de la que se está mirando. Mientras una foto baja, su cuadro
 	// muestra el esqueleto del DS.
 	import {
 		Badge,
@@ -27,7 +27,7 @@
 	import { original } from '$lib/foto';
 	import OfertaReloj from '$lib/components/OfertaReloj.svelte';
 	import type { Producto } from '$lib/datos';
-	import { movimientoReducido } from '$lib/movimiento.svelte';
+	import { conMouse, movimientoReducido } from '$lib/movimiento.svelte';
 	import { formatPrecio, nivelesQueBajan, pctOferta } from '$lib/precio';
 	import { marcaYModelo } from '$lib/sku';
 
@@ -36,7 +36,9 @@
 	// Ambilight y carrusel de fotos: los decide HL (Tienda Online → Apariencia).
 	let apariencia = $derived(leerApariencia(page.data.apariencia));
 	let carrusel = $derived(apariencia.carruseles.producto);
-	let resplandor = $derived(apariencia.ambilight.tarjetas_producto);
+	// Sólo con mouse: en el celular el primer toque prendía el efecto y no abría la ficha.
+	let resplandor = $derived(apariencia.ambilight.tarjetas_producto && conMouse.current);
+	let brillo = $derived(conMouse.current && !movimientoReducido.current);
 
 	let oferta = $derived(pctOferta(p));
 	let primerNivel = $derived(nivelesQueBajan(p)[0]);
@@ -85,13 +87,20 @@
 </script>
 
 <Card
-	glow={!movimientoReducido.current}
+	glow={brillo}
 	padding="xs"
 	class="h-full hl-tarjeta"
-	onpointerenter={() => (activa = true)}
-	ontouchstart={() => (activa = true)}
+	onpointerenter={(e) => e.pointerType === 'mouse' && (activa = true)}
 >
-	<div bind:this={marco} class="ts relative" onloadcapture={alCargar} onerrorcapture={alCargar}>
+	<!-- Con el dedo, las fotos vecinas se piden cuando el carrusel empieza a deslizarse: pedirlas
+	     en el toque cambiaba la tarjeta justo antes del clic. -->
+	<div
+		bind:this={marco}
+		class="ts relative"
+		onloadcapture={alCargar}
+		onerrorcapture={alCargar}
+		onscrollcapture={() => (activa = true)}
+	>
 		{#if oferta}
 			<!-- Sobre la foto va sólo cuánto baja: en la tarjeta angosta (dos por fila en el celular)
 			     no entra nada más sin taparla. Cuánto le queda va abajo, con el precio. El lector de

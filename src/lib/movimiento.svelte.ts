@@ -3,3 +3,9 @@
 import { MediaQuery } from 'svelte/reactivity';
 
 export const movimientoReducido = new MediaQuery('(prefers-reduced-motion: reduce)', false);
+
+// Hay mouse (o algo que puede pasar por encima sin tocar). En una pantalla táctil el ambilight y
+// el brillo de las tarjetas se apagan con su prop: el DS los prende con `:hover`, que en el
+// celular llega con el primer toque, y ese toque se lo quedaba el efecto en vez de abrir la
+// ficha (había que tocar dos veces). En el servidor no se sabe: arranca apagado.
+export const conMouse = new MediaQuery('(hover: hover)', false);

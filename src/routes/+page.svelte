@@ -21,7 +21,7 @@
 	import ProductoCardDiferida from '$lib/components/ProductoCardDiferida.svelte';
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
 	import type { Producto } from '$lib/datos';
-	import { movimientoReducido } from '$lib/movimiento.svelte';
+	import { conMouse, movimientoReducido } from '$lib/movimiento.svelte';
 	import { leerSlugs } from '$lib/busqueda';
 	import { formatPrecio, pctOferta } from '$lib/precio';
 	import { vistos } from '$lib/vistos.svelte';
@@ -449,12 +449,12 @@
 						<CarouselSlide label={c.nombre} class="w-160 sm:w-192">
 							<Card
 								href={`/buscar?cat=${c.slug}`}
-								glow={!movimientoReducido.current}
+								glow={conMouse.current && !movimientoReducido.current}
 								padding="xs"
 								class="h-full"
 							>
 								<div class="ts flex flex-col gap-half">
-									{#if foto && apariencia.ambilight.tarjetas_categoria}
+									{#if foto && apariencia.ambilight.tarjetas_categoria && conMouse.current}
 										<CardMedia
 											src={foto}
 											alt=""
@@ -484,7 +484,12 @@
 						</CarouselSlide>
 					{/each}
 					<CarouselSlide label="Todas las categorías" class="w-160 sm:w-192">
-						<Card href="/categorias" glow={!movimientoReducido.current} padding="xs" class="h-full">
+						<Card
+							href="/categorias"
+							glow={conMouse.current && !movimientoReducido.current}
+							padding="xs"
+							class="h-full"
+						>
 							<div class="ts flex flex-col gap-half">
 								<AspectRatio ratio={1} class="radius-lg bg-gray-100">
 									<div class="ts flex items-center justify-center h-full">

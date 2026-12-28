@@ -12,7 +12,7 @@
 	/>
 </svelte:head>
 
-<TextoLegal titulo="Política de privacidad" actualizado="20 de diciembre de 2026">
+<TextoLegal titulo="Política de privacidad" actualizado="28 de diciembre de 2026">
 	<p class="ts type-copy-16">
 		Esta página explica qué datos tuyos guardamos cuando comprás o creás una cuenta en la tienda de
 		Herramientas Litoral, para qué los usamos y cómo los podés consultar o borrar.
@@ -31,6 +31,10 @@
 		<li>
 			Si creás una cuenta, tu contraseña cifrada (nadie puede leerla, ni nosotros) y desde dónde
 			ingresás, para cuidar tu cuenta.
+		</li>
+		<li>
+			Si pedís que te avisemos cuando vuelva un producto, tu mail y qué producto esperás, sólo hasta
+			que te mandamos el aviso o lo cancelás.
 		</li>
 	</ul>
 
@@ -67,7 +71,10 @@
 	<h2 class="ts type-heading-20">Cookies</h2>
 	<p class="ts type-copy-16">
 		Usamos sólo las cookies que el sitio necesita para funcionar: las de tu sesión, si entraste a tu
-		cuenta. El carrito queda guardado en tu navegador. No usamos cookies de publicidad.
+		cuenta. El carrito queda guardado en tu navegador, y los favoritos también mientras no entres a
+		tu cuenta: con la cuenta, los guardamos nosotros para que los veas en todos tus dispositivos y
+		se borran si la das de baja. Si pedís un aviso de stock sin cuenta, tu navegador recuerda de qué
+		producto. No usamos cookies de publicidad.
 	</p>
 	<p class="ts type-copy-16">
 		Para saber cuántas visitas tiene la tienda y qué páginas se ven más usamos Vercel Web Analytics,
