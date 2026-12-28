@@ -1,7 +1,8 @@
 // ─── El feed de productos para Google Merchant Center ───
 //
 // Lo que Google necesita para mostrar los productos en la pestaña Shopping y en las fichas
-// gratuitas: un XML (RSS 2.0 con el espacio de nombres `g:`) con un ítem por producto en stock.
+// gratuitas: un XML (RSS 2.0 con el espacio de nombres `g:`) con un ítem por producto publicado, con stock o
+// sin él (el agotado va como `out_of_stock`: así Google no lo da de baja y lo retoma al volver).
 // Sale del mismo catálogo que el sitio, así que precio y stock son los que se ven en la ficha
 // (Google compara las dos cosas y rechaza el producto si no coinciden).
 //
@@ -76,9 +77,11 @@ export function itemDeFeed(p: Producto, id: string, c: ContextoDeFeed): [string,
 		],
 		['g:condition', condicion(p)],
 		['g:brand', p.marca],
+		// El código de barras, cuando HL tiene uno válido: es lo que mejor identifica el producto.
+		['g:gtin', p.gtin ?? ''],
 		['g:mpn', skuPublico(p.sku)],
-		// No mandamos código de barras: con marca y modelo Google igual lo identifica.
-		['g:identifier_exists', p.marca && skuPublico(p.sku) ? '' : 'no'],
+		// Sin código de barras, con marca y modelo Google igual lo identifica.
+		['g:identifier_exists', p.gtin || (p.marca && skuPublico(p.sku)) ? '' : 'no'],
 		['g:product_type', [madre?.nombre, hija?.nombre].filter(Boolean).join(' > ')],
 		['g:shipping_weight', p.peso > 0 ? `${p.peso} kg` : '']
 	];
@@ -86,8 +89,8 @@ export function itemDeFeed(p: Producto, id: string, c: ContextoDeFeed): [string,
 }
 
 /** El feed entero. Sólo entran los productos con foto: sin foto Google los rechaza. */
-export function feedDeProductos(visibles: Producto[], c: ContextoDeFeed): string {
-	const conFoto = visibles.filter((p) => (p.imagenes?.length ?? 0) > 0 && p.precio > 0);
+export function feedDeProductos(publicados: Producto[], c: ContextoDeFeed): string {
+	const conFoto = publicados.filter((p) => (p.imagenes?.length ?? 0) > 0 && p.precio > 0);
 	const ids = idsDeFeed(conFoto);
 	const items = conFoto.map((p, i) => {
 		const campos = itemDeFeed(p, ids[i], c)

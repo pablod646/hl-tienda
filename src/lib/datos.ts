@@ -58,6 +58,8 @@ export type Producto = {
 	niveles?: Nivel[];
 	/** % de IVA que lleva el precio (21 o 10,5). Sin dato no se muestra el precio sin impuestos. */
 	iva?: number;
+	/** El código de barras (GTIN), si HL tiene uno válido: para Google. */
+	gtin?: string;
 	stock: number;
 	/** Peso del bulto final, en kg: de acá sale el costo de envío. */
 	peso: number;

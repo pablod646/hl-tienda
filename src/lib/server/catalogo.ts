@@ -87,6 +87,34 @@ async function leer<T>(
 	return res.json();
 }
 
+// La base entrega como mucho mil filas por pedido (`max_rows`): el catálogo se pide de a tandas
+// hasta que una viene incompleta. Sin esto, el sitio mostraba sólo las mil publicaciones más
+// nuevas. Una tras otra, no a la vez: la vista es cara y dos lecturas juntas se frenan entre sí.
+const TANDA = 1000;
+const MAX_TANDAS = 20;
+
+async function leerTodo<T>(
+	base: string,
+	clave: string,
+	sitio: string,
+	vista: string,
+	consulta: string
+): Promise<T[]> {
+	const todo: T[] = [];
+	for (let i = 0; i < MAX_TANDAS; i++) {
+		const tanda = await leer<T>(
+			base,
+			clave,
+			sitio,
+			vista,
+			`${consulta}&limit=${TANDA}&offset=${i * TANDA}`
+		);
+		todo.push(...tanda);
+		if (tanda.length < TANDA) break;
+	}
+	return todo;
+}
+
 type Conexion = { base: string; clave: string; sitio: string };
 
 function conexion(): Conexion | null {
@@ -159,7 +187,7 @@ async function leerBase(con: Conexion): Promise<void> {
 	await avisarLeyendo(true);
 	try {
 		const [filas, cats] = await Promise.all([
-			leer<any>(base, clave, sitio, 'catalogo', 'select=*&order=publicada_en.desc,id'),
+			leerTodo<any>(base, clave, sitio, 'catalogo', 'select=*&order=publicada_en.desc,id'),
 			leer<any>(base, clave, sitio, 'catalogo_categorias', 'select=*&order=orden,nombre')
 		]);
 		const v = { en, filas, cats };
@@ -238,6 +266,8 @@ function armar(base: string, { filas, cats }: Filas): Catalogo {
 			),
 			// Llega desde la migración 20261231000036 de HL; antes, no viene (y no se supone).
 			iva: f.iva_pct == null ? undefined : Number(f.iva_pct),
+			// Llega desde la migración 20261231000039 de HL; antes, no viene.
+			gtin: typeof f.gtin === 'string' && f.gtin ? f.gtin : undefined,
 			stock: f.stock ?? 0,
 			peso: Number(f.peso_kg ?? 1),
 			resumen: f.resumen ?? '',

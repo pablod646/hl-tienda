@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { conOfertaVigente } from '$lib/precio';
 import { feedDeProductos } from '$lib/feed';
 import { leerVigente } from '$lib/server/busqueda';
 import { sitioUrl } from '$lib/sitio';
@@ -13,11 +14,10 @@ export const GET: RequestHandler = async () => {
 	if (!sitio || v.catalogo.demo) throw error(404, 'No hay feed de productos.');
 	// Un feed vacío le diría a Google que no queda nada a la venta.
 	if (v.caido) throw error(503, 'El catálogo no está disponible.');
-	const cuerpo = feedDeProductos(v.visibles, {
-		sitio,
-		categorias: v.catalogo.categorias,
-		ahora: Date.now()
-	});
+	// Todo lo publicado, también lo agotado, con el precio de este momento (la oferta, si dura).
+	const ahora = Date.now();
+	const publicados = v.catalogo.productos.map((p) => conOfertaVigente(p, ahora));
+	const cuerpo = feedDeProductos(publicados, { sitio, categorias: v.catalogo.categorias, ahora });
 	return new Response(cuerpo, {
 		headers: {
 			'content-type': 'application/xml; charset=utf-8',
