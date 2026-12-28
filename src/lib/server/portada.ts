@@ -5,7 +5,7 @@
 // en su vigencia y con un destino que existe). Si la base no contesta, o la vista todavía no
 // existe, no hay slides y la home muestra el bloque fijo de siempre: nunca se cae por esto.
 import { env } from '$env/dynamic/private';
-import { grande } from '$lib/foto';
+import { chica, grande } from '$lib/foto';
 import type { SlidePortada } from '$lib/portada';
 
 const DURA_MS = 60_000;
@@ -46,6 +46,11 @@ export async function leerPortada(): Promise<SlidePortada[]> {
 			tipo: f.tipo,
 			imagen: imagen(f, f.imagen_ruta),
 			imagenCelular: imagen(f, f.imagen_celular_ruta),
+			// HL anota la copia chica de la del celular como `chica:<ruta>` en la misma lista.
+			imagenCelularChica:
+				f.imagen_celular_ruta && f.avif?.includes(`chica:${f.imagen_celular_ruta}`)
+					? chica(urlMedio(base, f.imagen_celular_ruta)!)
+					: null,
 			video: urlMedio(base, f.video_ruta),
 			poster: imagen(f, f.poster_ruta),
 			titulo: f.titulo ?? '',
