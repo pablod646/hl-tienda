@@ -59,8 +59,20 @@ describe('datosDeProducto', () => {
 		]);
 		expect(d.offers.priceValidUntil).toBe('2027-01-31');
 		expect(d.offers.hasMerchantReturnPolicy.merchantReturnDays).toBe(10);
+		expect(d.offers.hasMerchantReturnPolicy.returnMethod).toBe('https://schema.org/ReturnByMail');
+		expect(d.offers.hasMerchantReturnPolicy.returnFees).toBe('https://schema.org/FreeReturn');
 		expect(d.offers.itemCondition).toBe('https://schema.org/NewCondition');
 		expect(d.offers.shippingDetails).toBeUndefined();
+	});
+
+	it('declara el envío sólo cuando es gratis', () => {
+		const d = datosDeProducto({ ...p, oferta: undefined }, { ...c, envioGratis: true }) as any;
+		expect(d.offers.shippingDetails.shippingRate).toEqual({
+			'@type': 'MonetaryAmount',
+			value: 0,
+			currency: 'ARS'
+		});
+		expect(d.offers.shippingDetails.shippingDestination.addressCountry).toBe('AR');
 	});
 
 	it('con oferta el precio vale hasta el día en que termina (de la Argentina)', () => {
