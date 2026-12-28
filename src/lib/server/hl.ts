@@ -80,6 +80,8 @@ export type DeHl = {
 	datosCuenta: boolean;
 	/** Si HL ya guarda los favoritos de una cuenta (si no, el sitio no ofrece favoritos). */
 	favoritos: boolean;
+	/** Si HL manda avisos de stock («Avisame cuando ingrese»). */
+	avisos: boolean;
 };
 let guardadoDeHl: { hasta: number; valor: DeHl } | null = null;
 // La última apariencia que mandó HL: si un día no contesta, el sitio no cambia de aspecto.
@@ -90,6 +92,8 @@ let ultimoContacto: Contacto | null = null;
 let ultimaTransferencia = true;
 // Y con los favoritos.
 let ultimosFavoritos = false;
+// Y con los avisos de stock.
+let ultimosAvisos = false;
 
 /**
  * Si HL hace envíos hoy (tiene conectado un transportista) y desde qué monto de productos
@@ -118,6 +122,7 @@ export async function datosDeHl(): Promise<DeHl> {
 		medios?: { transferencia?: unknown } | null;
 		cuentas?: { disponible?: unknown; datos?: unknown; favoritos?: unknown };
 		contacto?: unknown;
+		avisos?: { disponible?: unknown };
 	}>('/api/tienda/pedidos');
 	const e = r.status === 200 ? r.cuerpo?.envios : null;
 	const envios: Envios = e
@@ -152,6 +157,9 @@ export async function datosDeHl(): Promise<DeHl> {
 	// momento. Sin HL (el sitio de ejemplo) se ofrecen igual: sin cuenta viven en el navegador.
 	if (r.status === 200) ultimosFavoritos = r.cuerpo?.cuentas?.favoritos === true;
 	const favoritos = hlConfigurado() ? ultimosFavoritos : true;
+	// Los avisos de stock los manda HL: sin HL no se ofrecen.
+	if (r.status === 200) ultimosAvisos = r.cuerpo?.avisos?.disponible === true;
+	const avisos = ultimosAvisos;
 	const valor = {
 		envios,
 		cuotas,
@@ -160,7 +168,8 @@ export async function datosDeHl(): Promise<DeHl> {
 		transferencia,
 		contacto,
 		datosCuenta,
-		favoritos
+		favoritos,
+		avisos
 	};
 	// Un fallo no se guarda: se vuelve a preguntar en la visita siguiente.
 	if (r.status === 200) guardadoDeHl = { hasta: Date.now() + 60_000, valor };

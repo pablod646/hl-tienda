@@ -7,8 +7,17 @@ export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) 
 	// El navegador vuelve a pedirlo (`invalidate`) cuando lo que tiene quedó viejo: ver +layout.svelte.
 	depends('tienda:catalogo');
 	const [{ catalogo, resumen }, deHl] = await Promise.all([leerVigente(), datosDeHl()]);
-	const { envios, cuotas, apariencia, cuentas, transferencia, contacto, datosCuenta, favoritos } =
-		deHl;
+	const {
+		envios,
+		cuotas,
+		apariencia,
+		cuentas,
+		transferencia,
+		contacto,
+		datosCuenta,
+		favoritos,
+		avisos
+	} = deHl;
 	// Para que `hooks.server.ts` conteste 503: la página se dibuja igual, con el aviso.
 	locals.catalogoCaido = catalogo.caido;
 	// Los productos NO van acá: cada página trae los que muestra (ver `$lib/server/busqueda`).
@@ -34,6 +43,8 @@ export const load: LayoutServerLoad = async ({ depends, locals, cookies, url }) 
 		datosCuenta,
 		// Se pueden guardar favoritos (HL con su migración): sin eso no se muestra el corazón.
 		favoritos,
+		// Se puede pedir el aviso de stock de una publicación agotada (HL con su migración y mails).
+		avisos,
 		cliente: clienteDeCookies(cookies, url),
 		ahora: Date.now()
 	};

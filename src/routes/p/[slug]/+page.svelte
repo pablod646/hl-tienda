@@ -25,6 +25,8 @@
 	import CalcularEnvio from '$lib/components/CalcularEnvio.svelte';
 	import Compartir from '$lib/components/Compartir.svelte';
 	import Favorito from '$lib/components/Favorito.svelte';
+	import AvisoStock from '$lib/components/AvisoStock.svelte';
+	import { avisos } from '$lib/avisos.svelte';
 	import { vistos } from '$lib/vistos.svelte';
 
 	import {
@@ -69,6 +71,8 @@
 	// Para «Vistos recientemente» del inicio (queda en este navegador).
 	$effect(() => {
 		if (p && p.stock > 0) vistos.anotar(p.slug);
+		// Volvió a tener stock: el aviso que recordaba este navegador ya se cumplió.
+		if (p && p.stock > 0) avisos.olvidar(p.slug);
 	});
 
 	let oferta = $derived(p ? pctOferta(p) : null);
@@ -474,6 +478,9 @@
 								Agregar al carrito
 							</Button>
 						</div>
+					{:else if !p.outlet && data.avisos}
+						<!-- Sin stock: en lugar de los botones de compra. Una unidad única no vuelve. -->
+						<AvisoStock slug={p.slug} />
 					{/if}
 				</div>
 
