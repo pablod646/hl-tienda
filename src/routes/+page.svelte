@@ -83,8 +83,6 @@
 
 	// Ambilight (portada y categorías) y carrusel de las categorías: los decide HL (Tienda Online → Apariencia).
 	let apariencia = $derived(leerApariencia(page.data.apariencia));
-	// El generador de CSS del DS sólo trae el resplandor del Carousel si encuentra el nombre del
-	// atributo entre comillas (no reconoce la prop; PROBLEMAS-TAISHODS.md #49 de HL): 'data-ts-carousel-ambilight'
 	let carruselCategorias = $derived(apariencia.carruseles.categorias);
 
 	// @taisho-icons: drill, hammer, ruler, gauge, droplets, shield-check, briefcase-business, wrench, package, paint-roller, house, car, sprout, truck, store, landmark, credit-card, layers
@@ -297,7 +295,6 @@
 		loop={lista.length > 1}
 		showIndicators={lista.length > 1}
 		ambilight={apariencia.ambilight.portada && seVe(pantalla) ? 'live' : false}
-		class={lista.length > 1 ? 'hl-sin-salto hl-sin-salto-puntos' : ''}
 	>
 		{#each lista as s, i (s.id)}
 			<CarouselSlide label={s.titulo || `Slide ${i + 1}`}>
@@ -438,11 +435,6 @@
 					showIndicators={carruselCategorias.indicador === 'puntos'}
 					loop={carruselCategorias.vuelta}
 					autoplay={carruselCategorias.pasa_solo * 1000}
-					class={catalogo.categoriasVisibles.length > 0
-						? carruselCategorias.indicador === 'puntos'
-							? 'hl-sin-salto hl-sin-salto-puntos'
-							: 'hl-sin-salto'
-						: ''}
 				>
 					{#each catalogo.categoriasVisibles as c (c.slug)}
 						{@const foto = catalogo.fotoDeCategoria.get(c.slug)}

@@ -8,9 +8,10 @@
 	// enlaces a la misma ficha, y el de la foto queda fuera del recorrido del teclado para no
 	// repetirlo.
 	//
-	// Cada foto se pide recién cuando hace falta: al cargar, sólo la primera; al acercar el mouse
-	// o al deslizar con el dedo, también las vecinas de la que se está mirando. Mientras una foto baja, su cuadro
-	// muestra el esqueleto del DS.
+	// Cada foto se pide recién cuando hace falta: la primera, cuando la tarjeta se acerca a la
+	// pantalla (lo hace el CardMedia del DS desde la 0.20); al acercar el mouse o al deslizar con el
+	// dedo, también las vecinas de la que se está mirando. Mientras una foto baja, su cuadro
+	// muestra el esqueleto del DS (`skeleton`).
 	import {
 		Badge,
 		Card,
@@ -49,31 +50,12 @@
 	let actual = $state(0);
 	let pedidas = $state<Record<string, true>>({});
 	let activa = $state(false);
-	// Las fotos que ya terminaron de bajar (o que fallaron: el esqueleto no queda para siempre).
-	let cargadas = $state<Record<string, true>>({});
-	let marco = $state<HTMLDivElement>();
-	const marcarFoto = (img: EventTarget | null) => {
-		if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-card-image')) return;
-		const src = img.getAttribute('src');
-		if (src && !cargadas[src]) cargadas[src] = true;
-	};
-	const alCargar = (e: Event) => marcarFoto(e.target);
-	// La que ya había bajado antes de que la página se armara (o estaba en la caché) no avisa:
-	// se mira al montar y cada vez que se pide una foto nueva.
-	$effect(() => {
-		void pedidas;
-		void p.slug;
-		marco
-			?.querySelectorAll('img[data-card-image]')
-			.forEach((img) => (img as HTMLImageElement).complete && marcarFoto(img));
-	});
 	// Otro producto en la misma tarjeta (al filtrar la grilla): se vuelve a la primera.
 	$effect(() => {
 		void p.slug;
 		actual = 0;
 		pedidas = {};
 		activa = false;
-		cargadas = {};
 	});
 	// La que se mira y, una vez que la persona se acercó, sus dos vecinas (da la vuelta).
 	$effect(() => {
@@ -94,13 +76,7 @@
 >
 	<!-- Con el dedo, las fotos vecinas se piden cuando el carrusel empieza a deslizarse: pedirlas
 	     en el toque cambiaba la tarjeta justo antes del clic. -->
-	<div
-		bind:this={marco}
-		class="ts relative"
-		onloadcapture={alCargar}
-		onerrorcapture={alCargar}
-		onscrollcapture={() => (activa = true)}
-	>
+	<div class="ts relative" onscrollcapture={() => (activa = true)}>
 		{#if oferta}
 			<!-- Sobre la foto va sólo cuánto baja: en la tarjeta angosta (dos por fila en el celular)
 			     no entra nada más sin taparla. Cuánto le queda va abajo, con el precio. El lector de
@@ -133,9 +109,8 @@
 							>
 								<!-- La que se mira va siempre, también en el HTML que arma el servidor. -->
 								{#if i === actual || pedidas[foto]}
-									<CardMedia src={foto} alt="" aspect="1/1" />
-								{/if}
-								{#if !cargadas[foto]}
+									<CardMedia src={foto} alt="" aspect="1/1" skeleton />
+								{:else}
 									<Skeleton variant="rect" class="absolute inset-0 h-full" />
 								{/if}
 							</a>
@@ -155,10 +130,7 @@
 				class:hl-cubre={p.ajustes?.[original(fotos[0])] === 'cubrir'}
 				class:hl-blanca={p.ajustes?.[original(fotos[0])] === 'contener'}
 			>
-				<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight={resplandor} />
-				{#if fotos[0] && !cargadas[fotos[0]]}
-					<Skeleton variant="rect" class="absolute inset-0 h-full" />
-				{/if}
+				<CardMedia src={fotos[0]} alt="" aspect="1/1" ambilight={resplandor} skeleton />
 			</a>
 		{/if}
 	</div>
