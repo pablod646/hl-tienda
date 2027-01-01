@@ -71,6 +71,56 @@ describe('itemDeFeed', () => {
 	});
 });
 
+describe('envío y ficha técnica', () => {
+	const con = (extra: object, p: Producto = base) =>
+		Object.fromEntries(itemDeFeed(p, 'ID', { ...c, ...extra }).map(([k, v]) => [k, v]));
+	it('sin datos de HL no declara envío ni preparación', () => {
+		const x = con({});
+		expect(x['g:shipping']).toBeUndefined();
+		expect(x['g:free_shipping_threshold']).toBeUndefined();
+		expect(x['g:min_handling_time']).toBeUndefined();
+	});
+	it('envío gratis sólo desde el importe de HL; el umbral va en todos', () => {
+		const caro = con({ envioGratisDesde: 50000 });
+		expect(caro['g:shipping']).toEqual([
+			['g:country', 'AR'],
+			['g:price', '0.00 ARS']
+		]);
+		const barato = con({ envioGratisDesde: 100000 });
+		expect(barato['g:shipping']).toBeUndefined();
+		expect(barato['g:free_shipping_threshold']).toEqual([
+			['g:country', 'AR'],
+			['g:price_threshold', '100000.00 ARS']
+		]);
+	});
+	it('los días de preparación, también si son cero', () => {
+		expect(con({ preparacionDias: 0 })['g:min_handling_time']).toBe('0');
+		expect(con({ preparacionDias: 2 })['g:max_handling_time']).toBe('2');
+	});
+	it('la ficha técnica va dato por dato, sin lo que ya tiene su campo', () => {
+		const p = {
+			...base,
+			specs: [
+				['Marca', 'INGCO'],
+				['Voltaje', '20 V'],
+				['Potencia', ' '],
+				['Garantía', '24 meses'],
+				['Mandril', '13 mm <metal>']
+			] as [string, string][]
+		};
+		const detalles = itemDeFeed(p, 'ID', c).filter(([k]) => k === 'g:product_detail');
+		expect(detalles.map(([, v]) => (v as [string, string][])[0][1])).toEqual([
+			'Voltaje',
+			'Mandril'
+		]);
+		const x = feedDeProductos([p], c);
+		expect(x).toContain(
+			'<g:product_detail><g:attribute_name>Voltaje</g:attribute_name><g:attribute_value>20 V</g:attribute_value></g:product_detail>'
+		);
+		expect(x).toContain('13 mm &lt;metal&gt;');
+	});
+});
+
 describe('feedDeProductos', () => {
 	it('un ítem por producto con foto, con el texto escapado y los ids sin repetir', () => {
 		const sinFoto = { ...base, slug: 'sin-foto', imagenes: [] };

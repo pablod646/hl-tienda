@@ -45,6 +45,8 @@ export type Entregas = { retiro: boolean; domicilio: boolean; sucursal: boolean 
 export type Envios = {
 	disponible: boolean;
 	gratisDesde: number;
+	/** Días hábiles que tarda HL en preparar un pedido; sin el dato, no se dice. */
+	preparacionDias?: number;
 	puntos: 'cotizacion' | 'sucursales';
 	entregas: Entregas;
 };
@@ -54,6 +56,10 @@ const SIN_ENVIOS: Envios = {
 	puntos: 'sucursales',
 	entregas: { retiro: true, domicilio: false, sucursal: false }
 };
+
+/** Los días de preparación que manda HL, si son un número razonable. */
+const diasDe = (v: unknown) =>
+	typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 30 ? v : undefined;
 
 /** Lo que dice HL de las formas de entrega; un HL anterior no lo dice: todas, si hay envíos. */
 function leerEntregas(e: any, disponible: boolean): Entregas {
@@ -129,6 +135,7 @@ export async function datosDeHl(): Promise<DeHl> {
 		? {
 				disponible: !!e.disponible,
 				gratisDesde: Number(e.gratisDesde) > 0 ? Number(e.gratisDesde) : 0,
+				preparacionDias: diasDe(e.preparacionDias),
 				puntos: e.puntos === 'cotizacion' ? 'cotizacion' : 'sucursales',
 				entregas: leerEntregas(e.entregas, !!e.disponible)
 			}
