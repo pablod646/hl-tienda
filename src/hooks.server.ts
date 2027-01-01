@@ -1,6 +1,17 @@
-import type { Handle } from '@sveltejs/kit';
+import type { Handle, ServerInit } from '@sveltejs/kit';
+import { leerCatalogo } from '$lib/server/catalogo';
 import { destinoDeVieja } from '$lib/server/viejas';
 import { seIndexa, sinCatalogo } from '$lib/sitio';
+
+// Las direcciones de categorías y productos se resuelven con las categorías de hoy (`hooks.ts`):
+// se leen antes de atender la primera visita. Si la base no contesta, el sitio arranca igual.
+export const init: ServerInit = async () => {
+	try {
+		await leerCatalogo();
+	} catch (e) {
+		console.error('[rutas] no se pudo leer el catálogo al arrancar', e);
+	}
+};
 
 // Lo que no tiene que aparecer en Google lleva el encabezado «noindex»: todo el sitio mientras
 // no haya dominio definitivo (PUBLIC_SITIO_URL), y siempre el carrito, el pago, los pedidos y

@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { leerAyuda, PAGINAS_AYUDA } from '$lib/server/ayuda';
 import { leerCatalogo } from '$lib/server/catalogo';
 import { marcasConCantidad } from '$lib/busqueda';
-import { rutaCategoria, sitioUrl } from '$lib/sitio';
+import { rutaCategoria, rutaProducto, sitioUrl } from '$lib/sitio';
 import type { RequestHandler } from './$types';
 
 const xml = (s: string) =>
@@ -44,10 +44,7 @@ export const GET: RequestHandler = async () => {
 					]
 				: []
 		),
-		...productos.map((p): [string, string | undefined] => [
-			`/p/${encodeURIComponent(p.slug)}`,
-			p.actualizada
-		])
+		...productos.map((p): [string, string | undefined] => [rutaProducto(p), p.actualizada])
 	];
 
 	const cuerpo =

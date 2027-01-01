@@ -58,9 +58,8 @@ export function seIndexa(url: URL): boolean {
 	return new URL(sitio).host === url.host;
 }
 
-/** La dirección de una categoría (o subcategoría): la única forma del buscador que se indexa. */
-export const rutaCategoria = (cat: string, sub?: string) =>
-	`/buscar?cat=${encodeURIComponent(cat)}${sub ? `&sub=${encodeURIComponent(sub)}` : ''}`;
+// La dirección de una categoría o de un producto: ver `$lib/rutas`.
+export { rutaCategoria, rutaProducto } from './rutas';
 
 /** La marca como va en una dirección: «Black & Decker» → `black-decker`. */
 export const slugMarca = (marca: string) =>

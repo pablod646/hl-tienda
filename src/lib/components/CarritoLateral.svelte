@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaProducto } from '$lib/rutas';
 	// El carrito se abre como panel lateral al agregar: se ve qué entró sin salir de la página.
 	import { Button, Drawer, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
 	import CarritoCargando from '$lib/components/CarritoCargando.svelte';
@@ -40,7 +41,7 @@
 
 			{#each carrito.lineas as l (l.producto.slug)}
 				<div class="hl-linea">
-					<a href={`/p/${l.producto.slug}`} onclick={() => (carrito.abierto = false)}>
+					<a href={rutaProducto(l.producto)} onclick={() => (carrito.abierto = false)}>
 						<img src={imagenesChicas(l.producto)[0]} alt="" width="64" height="64" />
 					</a>
 					<div class="ts flex flex-col gap-quarter min-w-0">

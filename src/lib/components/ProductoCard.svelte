@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaProducto } from '$lib/rutas';
 	// La tarjeta de producto es la Card del DS, con el spotlight que sigue al mouse (`glow`) y la
 	// foto con ambilight.
 	//
@@ -100,7 +101,7 @@
 					{#each fotos as foto, i (foto)}
 						<CarouselSlide label={`Foto ${i + 1} de ${fotos.length}`}>
 							<a
-								href={`/p/${p.slug}`}
+								href={rutaProducto(p)}
 								tabindex="-1"
 								aria-hidden="true"
 								class="hl-foto"
@@ -123,7 +124,7 @@
 			</div>
 		{:else}
 			<a
-				href={`/p/${p.slug}`}
+				href={rutaProducto(p)}
 				tabindex="-1"
 				aria-hidden="true"
 				class="hl-foto"
@@ -134,7 +135,7 @@
 			</a>
 		{/if}
 	</div>
-	<a href={`/p/${p.slug}`} class="ts flex flex-col gap-quarter p-quarter lg:p-half hl-cuerpo">
+	<a href={rutaProducto(p)} class="ts flex flex-col gap-quarter p-quarter lg:p-half hl-cuerpo">
 		{#if p.outlet || p.liquidacion}
 			<div class="ts flex">
 				<Badge variant="warning" size="sm">

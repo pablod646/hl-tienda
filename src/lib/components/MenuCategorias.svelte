@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaCategoria } from '$lib/rutas';
 	// La barra de categorías del escritorio: Ofertas y Outlet, las categorías que entran en una
 	// línea (en el orden de HL) y «Más categorías», siempre última, que abre un panel con TODAS:
 	// a la izquierda se señala una categoría y a la derecha están sus subcategorías.
@@ -135,7 +136,7 @@
 		{#each categorias as c (c.slug)}
 			<li>
 				<a
-					href={`/buscar?cat=${c.slug}`}
+					href={rutaCategoria(c.slug)}
 					class="hl-categoria"
 					aria-current={enCategoria(c.slug) ? 'page' : undefined}
 				>
@@ -198,7 +199,7 @@
 				</ul>
 				<div class="ts flex flex-col gap-half p-base min-w-0 hl-columna" data-columna="der">
 					<a
-						href={`/buscar?cat=${actual.slug}`}
+						href={rutaCategoria(actual.slug)}
 						data-item
 						class="ts flex items-center gap-half min-h-40 px-half radius-md type-heading-16 color-gray-1000 hover:bg-gray-100 focus-visible:bg-gray-100"
 						onkeydown={(e) => mover(e, 'der')}
@@ -214,7 +215,7 @@
 							{#each subs as s (s.slug)}
 								<li>
 									<a
-										href={`/buscar?cat=${actual.slug}&sub=${s.slug}`}
+										href={rutaCategoria(actual.slug, s.slug)}
 										data-item
 										class="ts flex items-center justify-between gap-half min-h-40 px-half radius-md type-copy-14 color-gray-1000 hover:bg-gray-100 focus-visible:bg-gray-100"
 										onkeydown={(e) => mover(e, 'der')}

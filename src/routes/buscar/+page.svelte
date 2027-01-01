@@ -49,6 +49,7 @@
 		type RangoPrecio
 	} from '$lib/filtroPrecio';
 	import { formatPrecio } from '$lib/precio';
+	import { direccionDe, filtrosDe } from '$lib/rutas';
 	import { origenDe, rutaCategoria } from '$lib/sitio';
 
 	let { data } = $props();
@@ -65,7 +66,9 @@
 		{ value: 'mayor', label: 'Mayor precio' }
 	];
 
-	let sp = $derived(page.url.searchParams);
+	// La categoría y la subcategoría viajan en el camino (`/herramientas-manuales/martillos`) y el
+	// resto, después del «?»: acá se leen y se escriben todos juntos (ver `$lib/rutas`).
+	let sp = $derived(filtrosDe(page.url));
 	let elegido = $derived(leerFiltros(sp));
 	let q = $derived(elegido.q);
 	let cat = $derived(elegido.cat);
@@ -87,14 +90,14 @@
 		else nuevo.set('orden', v);
 		// Si la dirección queda igual (ya no traía orden), sólo cambió lo recordado: se relee.
 		if (nuevo.toString() === sp.toString()) invalidate('tienda:orden');
-		else goto(`/buscar?${nuevo}`, { keepFocus: true, noScroll: true });
+		else goto(direccionDe(nuevo), { keepFocus: true, noScroll: true });
 	};
 	const marca = (clave: Beneficio) => elegido[clave];
 
 	function cambiar(fn: (p: URLSearchParams) => void, replaceState = false) {
 		const nuevo = new URLSearchParams(sp);
 		fn(nuevo);
-		goto(`/buscar?${nuevo}`, { keepFocus: true, noScroll: true, replaceState });
+		goto(direccionDe(nuevo), { keepFocus: true, noScroll: true, replaceState });
 	}
 	const alternar = (clave: string, valor: string) =>
 		cambiar((p) => {
@@ -266,7 +269,7 @@
 	let migas = $derived([
 		{ label: 'Inicio', href: '/' },
 		...(cat && q
-			? [{ label: catalogo.categoria(cat)?.nombre ?? cat, href: `/buscar?cat=${cat}` }]
+			? [{ label: catalogo.categoria(cat)?.nombre ?? cat, href: rutaCategoria(cat) }]
 			: []),
 		{ label: titulo, active: true }
 	]);
@@ -276,7 +279,7 @@
 		const p = new URLSearchParams();
 		if (q) p.set('q', q);
 		if (orden !== 'relevancia') p.set('orden', orden);
-		goto(`/buscar${p.size ? `?${p}` : ''}`, { keepFocus: true, noScroll: true });
+		goto(direccionDe(p), { keepFocus: true, noScroll: true });
 	}
 
 	let filtrosAbiertos = $state(false);
@@ -309,7 +312,7 @@
 	// «Ver más productos»). Cambiar un filtro, el orden o la búsqueda vuelve a la primera tanda.
 	// Cuántos se veían se guarda por filtro (`clave`), así que al volver de una ficha con Atrás se
 	// cae donde se estaba: se piden de una los que faltan.
-	let clave = $derived(`${page.url.search}|${orden}`);
+	let clave = $derived(`${sp}|${orden}`);
 	let primeros = $derived((data.productos ?? []).map((p) => p.slug));
 	/** Las tandas que se pidieron después, de este mismo listado. */
 	let siguientes = $state<{ clave: string; slugs: string[] }>({ clave: '', slugs: [] });
@@ -332,7 +335,7 @@
 			const nuevos: string[] = [];
 			// De a `TANDA_MAXIMA` como mucho: al volver a un listado largo son varias consultas.
 			while (nuevos.length < n) {
-				const p = new URLSearchParams(page.url.searchParams);
+				const p = new URLSearchParams(sp);
 				// El orden va siempre escrito: es el de este listado, aunque sea el recordado.
 				p.set('orden', orden);
 				p.set('desde', String(desde + nuevos.length));

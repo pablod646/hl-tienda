@@ -7,6 +7,7 @@
 //   /hidrolavadora-alta-presion-nexus-1400w/up/MLAU153292183  (y /p/MLA…)
 // Cada una va a lo más parecido que hoy tenga productos. Una publicación vieja que no se parece a
 // nada sigue siendo «no encontrada»: mandarla a cualquier lado confunde al cliente y a Google.
+import { direccionDe, rutaProducto } from '$lib/rutas';
 import { leerFiltros, listar } from '$lib/busqueda';
 import type { Producto } from '$lib/datos';
 import { skuPublico } from '$lib/sku';
@@ -118,7 +119,7 @@ export async function destinoDeVieja(pathname: string): Promise<string | null> {
 	const { tipo, texto } = vieja;
 	if (tipo === 'publicacion') {
 		const igual = mismoProducto(texto, v.visibles);
-		if (igual) return `/p/${igual.slug}`;
+		if (igual) return rutaProducto(igual);
 	}
 
 	const tema = TEMAS.find(([patron]) => patron.test(texto));
@@ -132,6 +133,6 @@ export async function destinoDeVieja(pathname: string): Promise<string | null> {
 			d &&
 			listar(v.visibles, leerFiltros(new URLSearchParams(d)), 'relevancia', 0).resultados.length
 	);
-	if (destino) return `/buscar?${destino}`;
+	if (destino) return direccionDe(new URLSearchParams(destino));
 	return tipo === 'listado' ? '/categorias' : null;
 }

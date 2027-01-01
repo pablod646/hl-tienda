@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { direccionDe, rutaProducto } from '$lib/rutas';
 	// La página de una marca: todo lo que hay de ella en stock, con una dirección propia que
 	// Google indexa («herramientas ingco»). Los filtros finos están en el buscador.
 	import { page } from '$app/state';
@@ -61,7 +62,7 @@
 							'@type': 'ListItem',
 							position: i + 1,
 							name: p.titulo,
-							url: `${origen}/p/${encodeURIComponent(p.slug)}`
+							url: origen + rutaProducto(p)
 						}))
 					}
 				})
@@ -103,10 +104,7 @@
 		{#if categorias.length > 1}
 			<nav class="ts flex flex-wrap gap-half" aria-label={`Categorías con productos ${marca}`}>
 				{#each categorias as c (c.slug)}
-					<a
-						class="hl-chip"
-						href={`/buscar?cat=${encodeURIComponent(c.slug)}&marca=${encodeURIComponent(marca)}`}
-					>
+					<a class="hl-chip" href={direccionDe(new URLSearchParams({ cat: c.slug, marca }))}>
 						<Tag>{c.nombre} · {c.n}</Tag>
 					</a>
 				{/each}

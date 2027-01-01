@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaCategoria, rutaProducto } from '$lib/rutas';
 	// Encabezado: el buscador es el centro, siempre visible, con sugerencias mientras se escribe.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -163,13 +164,13 @@
 								: undefined
 					},
 					...(catalogo.caido ? [] : categoriasSugeridas).map((c) => ({
-						value: `/buscar?cat=${c.slug}`,
+						value: rutaCategoria(c.slug),
 						label: c.nombre,
 						icon: c.icono,
 						group: 'Categorías'
 					})),
 					...(catalogo.caido ? [] : sugeridos).map((p) => ({
-						value: `/p/${p.slug}`,
+						value: rutaProducto(p),
 						label: p.titulo,
 						description: marcaYModelo(p),
 						meta: formatPrecio(catalogo.porTransferencia(p.precio)),
@@ -334,7 +335,7 @@
 					Categorías
 				</Button>
 			</div>
-			<a href={`/buscar?cat=${categoriaNivel2.slug}`} class="hl-menu-item" onclick={cerrarMenu}>
+			<a href={rutaCategoria(categoriaNivel2.slug)} class="hl-menu-item" onclick={cerrarMenu}>
 				<span class="ts type-label-16 flex-1">Ver todo</span>
 				<span class="ts type-copy-14 color-gray-900 tabular-nums">
 					{catalogo.cuantosPorCategoria.get(categoriaNivel2.slug) ?? 0}
@@ -343,7 +344,7 @@
 			</a>
 			{#each subsNivel2 as s (s.slug)}
 				<a
-					href={`/buscar?cat=${categoriaNivel2.slug}&sub=${s.slug}`}
+					href={rutaCategoria(categoriaNivel2.slug, s.slug)}
 					class="hl-menu-item"
 					aria-current={page.url.searchParams.get('sub') === s.slug ? 'page' : undefined}
 					onclick={cerrarMenu}

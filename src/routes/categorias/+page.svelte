@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaCategoria } from '$lib/rutas';
 	// Todas las categorías en una página, con sus subcategorías: el mapa completo del catálogo.
 	import { Breadcrumbs, Card, CardGrid, EmptyState, Icon } from '@taishods/ui';
 	import { catalogo, productosTexto } from '$lib/catalogo.svelte';
@@ -41,7 +42,7 @@
 				{@const subs = c.subs.filter((s) => deSub(c.slug, s.slug) > 0)}
 				<Card glow={!movimientoReducido.current} padding="md" class="h-full">
 					<div class="ts flex flex-col gap-base">
-						<a href={`/buscar?cat=${c.slug}`} class="hl-cabecera">
+						<a href={rutaCategoria(c.slug)} class="hl-cabecera">
 							<Icon name={c.icono} size={26} />
 							<span class="ts flex flex-col flex-1 min-w-0">
 								<span class="ts type-heading-16">{c.nombre}</span>
@@ -55,7 +56,7 @@
 							<ul class="hl-subs">
 								{#each subs as sub (sub.slug)}
 									<li>
-										<a href={`/buscar?cat=${c.slug}&sub=${sub.slug}`}>
+										<a href={rutaCategoria(c.slug, sub.slug)}>
 											<span>{sub.nombre}</span>
 											<span class="ts color-subtle">{deSub(c.slug, sub.slug)}</span>
 										</a>
