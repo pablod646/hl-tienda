@@ -19,7 +19,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 				headers: { location: destino, 'cache-control': 'public, max-age=86400' }
 			});
 	}
-	let res = await resolve(event);
+	// En la ficha, las dos tipografías del título y del texto se piden de entrada: si llegan
+	// después de dibujar, el resumen cambia de renglones y el precio y los botones bajan (Google
+	// lo medía como un salto de la página). Sólo ahí, para no competir con la foto en las demás.
+	const enFicha = event.route.id === '/p/[slug]';
+	let res = await resolve(event, {
+		preload: ({ type, path }) =>
+			type === 'js' ||
+			type === 'css' ||
+			(enFicha && type === 'font' && /geist-sans-latin-(400|600)-normal\.[^.]+\.woff2$/.test(path))
+	});
 	// Sin catálogo la página dice que la tienda tiene un problema, y lo contesta como un 503:
 	// así Google vuelve más tarde en vez de tomar la página por buena (o los productos por
 	// borrados). La página de un pedido no necesita el catálogo y sigue igual; los datos que pide
