@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaCategoria } from '$lib/rutas';
 	// Inicio de la tienda. De arriba abajo: portada con lo que decide la compra (precio, cómo se
 	// paga, cómo llega), ofertas, categorías, recién llegados, precio por cantidad, outlet y lo
 	// que la persona miró. Cada sección se dibuja sólo si tiene algo: nada lleva a una búsqueda
@@ -440,7 +441,7 @@
 						{@const foto = catalogo.fotoDeCategoria.get(c.slug)}
 						<CarouselSlide label={c.nombre} class="w-160 sm:w-192">
 							<Card
-								href={`/buscar?cat=${c.slug}`}
+								href={rutaCategoria(c.slug)}
 								glow={conMouse.current && !movimientoReducido.current}
 								padding="xs"
 								class="h-full"

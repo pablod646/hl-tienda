@@ -7,6 +7,8 @@
 import { env } from '$env/dynamic/private';
 import { chica, grande } from '$lib/foto';
 import type { SlidePortada } from '$lib/portada';
+import { direccionLimpia } from '$lib/rutas';
+import { leerVigente } from './busqueda';
 
 const DURA_MS = 60_000;
 let guardado: { hasta: number; valor: SlidePortada[] } | null = null;
@@ -35,6 +37,7 @@ export async function leerPortada(): Promise<SlidePortada[]> {
 		});
 		if (!res.ok) throw new Error(`portada: ${res.status} ${(await res.text()).slice(0, 200)}`);
 		const filas = (await res.json()) as any[];
+		const { porSlug } = await leerVigente();
 		// La copia en AVIF, si HL ya la hizo (`avif` llega desde su migración 20261231000035; por eso
 		// se piden todas las columnas); si no, la original.
 		const imagen = (f: any, ruta: string | null) => {
@@ -56,7 +59,8 @@ export async function leerPortada(): Promise<SlidePortada[]> {
 			titulo: f.titulo ?? '',
 			bajada: f.bajada ?? '',
 			boton: f.boton_texto ?? '',
-			enlace: f.enlace ?? null,
+			// HL arma el enlace con la forma anterior (`/p/…`, `/buscar?cat=…`): acá pasa a la de hoy.
+			enlace: f.enlace ? direccionLimpia(f.enlace, (slug) => porSlug.get(slug)) : null,
 			dispositivo: f.dispositivo
 		}));
 		guardado = { hasta: Date.now() + DURA_MS, valor };

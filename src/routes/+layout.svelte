@@ -94,11 +94,11 @@
 	let hayContacto = $derived(!!contacto.whatsapp || !!contacto.mail);
 	// Las páginas que ponen su propia descripción: dos confunden a Google.
 	let conDescripcion = $derived(
-		page.url.pathname.startsWith('/p/') ||
+		page.route.id === '/p/[slug]' ||
 			page.url.pathname.startsWith('/ayuda/') ||
 			page.url.pathname.startsWith('/marca/') ||
 			page.url.pathname === '/marcas' ||
-			page.url.pathname === '/buscar' ||
+			page.route.id === '/buscar' ||
 			page.url.pathname === '/arrepentimiento'
 	);
 	// El reloj de las ofertas: cuentas regresivas y vuelta al precio normal cuando terminan.
@@ -109,7 +109,9 @@
 	<title
 		>{caido
 			? 'Catálogo no disponible — Herramientas Litoral'
-			: 'Herramientas Litoral — Tienda'}</title
+			: page.route.id === '/'
+				? 'Herramientas Litoral — Herramientas eléctricas, manuales y de taller'
+				: 'Herramientas Litoral — Tienda'}</title
 	>
 	{#if caido}<meta name="robots" content="noindex" />{/if}
 	<meta property="og:site_name" content="Herramientas Litoral" />

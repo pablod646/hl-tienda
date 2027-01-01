@@ -10,6 +10,7 @@ import { RESUMEN_VACIO, type Resumen } from './busqueda';
 import type { Categoria, Producto } from './datos';
 import { conOfertaVigente, conTransferencia, type OpcionCuotas } from './precio';
 import { reloj } from './reloj.svelte';
+import { fijarCategorias } from './rutas';
 
 class Catalogo {
 	/** Los productos conocidos, por slug, como llegan del servidor: precio normal y, si tiene, su oferta. */
@@ -148,6 +149,8 @@ class Catalogo {
 		this.#transferencia = d.transferencia ?? true;
 		this.#resumen = d.resumen ?? RESUMEN_VACIO;
 		this.categorias = d.categorias;
+		// Las direcciones de categorías y productos salen de acá: ver `$lib/rutas`.
+		fijarCategorias(d.categorias);
 		this.demo = d.demo;
 	}
 

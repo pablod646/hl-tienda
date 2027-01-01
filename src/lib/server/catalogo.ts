@@ -16,6 +16,7 @@
 // se relee después. El precio y el stock los vuelve a controlar HL al crear el pedido.
 import { descripcionHtml, textoPlano } from '$lib/descripcion';
 import { env } from '$env/dynamic/private';
+import { fijarCategorias } from '$lib/rutas';
 import {
 	CATEGORIAS_DEMO,
 	PRODUCTOS_DEMO,
@@ -126,7 +127,10 @@ function conexion(): Conexion | null {
 
 export async function leerCatalogo(): Promise<Catalogo> {
 	const con = conexion();
-	if (!con) return DEMO;
+	if (!con) {
+		fijarCategorias(DEMO.categorias);
+		return DEMO;
+	}
 	if (edad() < DURA_MS) return guardado!.valor;
 
 	// Una sola actualización a la vez por servidor.
@@ -247,6 +251,7 @@ function armar(base: string, { filas, cats }: Filas): Catalogo {
 		};
 	});
 
+	fijarCategorias(categorias);
 	return { productos, categorias, demo: false, caido: false, pagoMpPct };
 
 	function producto(f: any): Producto {

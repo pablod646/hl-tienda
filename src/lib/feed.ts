@@ -7,6 +7,7 @@
 // (Google compara las dos cosas y rechaza el producto si no coinciden).
 //
 // El costo de envío no va acá: depende del destino y se configura en la cuenta de Merchant Center.
+import { rutaProducto } from './rutas';
 import type { Categoria, Producto } from './datos';
 import { skuParaGoogle, skuPublico } from './sku';
 
@@ -63,7 +64,7 @@ export function itemDeFeed(p: Producto, id: string, c: ContextoDeFeed): [string,
 		['g:id', id],
 		['g:title', cortar(p.titulo, 150)],
 		['g:description', cortar(descripcion, 5000)],
-		['g:link', `${c.sitio}/p/${encodeURIComponent(p.slug)}`],
+		['g:link', c.sitio + rutaProducto(p)],
 		['g:image_link', fotos[0] ?? ''],
 		...fotos.slice(1, 11).map((f): [string, string] => ['g:additional_image_link', f]),
 		['g:availability', p.stock > 0 ? 'in_stock' : 'out_of_stock'],

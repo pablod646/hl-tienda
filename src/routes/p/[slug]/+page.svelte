@@ -253,13 +253,13 @@
 				{ label: 'Inicio', href: '/' },
 				{
 					label: catalogo.categoria(p.categoria)?.nombre ?? 'Productos',
-					href: `/buscar?cat=${p.categoria}`
+					href: rutaCategoria(p.categoria)
 				},
 				...(p.sub
 					? [
 							{
 								label: catalogo.sub(p.categoria, p.sub)?.nombre ?? p.sub,
-								href: `/buscar?cat=${p.categoria}&sub=${p.sub}`
+								href: rutaCategoria(p.categoria, p.sub)
 							}
 						]
 					: []),

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaProducto } from '$lib/rutas';
 	import { Badge, Button, Card, EmptyState, Icon, NumberInput, Progress } from '@taishods/ui';
 	import CarritoCargando from '$lib/components/CarritoCargando.svelte';
 	import OfertaTerminada from '$lib/components/OfertaTerminada.svelte';
@@ -67,12 +68,12 @@
 					{@const proximo = proximoNivel(l.producto, l.cantidad)}
 					{@const enOferta = pctOferta(l.producto)}
 					<div class="hl-linea">
-						<a href={`/p/${l.producto.slug}`}>
+						<a href={rutaProducto(l.producto)}>
 							<img src={imagenesChicas(l.producto)[0]} alt="" width="96" height="96" />
 						</a>
 						<div class="ts flex flex-col gap-quarter min-w-0">
 							<div class="ts flex items-start gap-quarter">
-								<a href={`/p/${l.producto.slug}`} class="ts type-copy-16 hl-nombre flex-1 min-w-0">
+								<a href={rutaProducto(l.producto)} class="ts type-copy-16 hl-nombre flex-1 min-w-0">
 									{l.producto.titulo}
 								</a>
 								<Button

@@ -38,7 +38,7 @@ npm run check
   producto).
 - Un producto que no existe o se pausó contesta **404** (`p/[slug]/+page.server.ts`).
 - Del buscador se indexan sólo `/buscar` y cada categoría o subcategoría
-  (`/buscar?cat=…[&sub=…]`); cualquier otro filtro, orden o texto va con `noindex`.
+  (`/herramientas-manuales[/martillos]`; la forma anterior, `/buscar?cat=…[&sub=…]`, redirige a ella: ver `src/lib/rutas.ts`); cualquier otro filtro, orden o texto va con `noindex`.
 - **Cada marca con stock tiene su página** (`/marca/<marca>`, índice en `/marcas`), que sí se
   indexa: es una sola por marca, con título y descripción propios. El filtro `?marca=` del
   buscador sigue con `noindex`. Una marca sin nada en stock contesta 404.
