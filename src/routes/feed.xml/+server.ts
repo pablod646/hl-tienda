@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { conOfertaVigente } from '$lib/precio';
 import { feedDeProductos } from '$lib/feed';
 import { leerVigente } from '$lib/server/busqueda';
+import { datosDeHl } from '$lib/server/hl';
 import { sitioUrl } from '$lib/sitio';
 import type { RequestHandler } from './$types';
 
@@ -17,7 +18,15 @@ export const GET: RequestHandler = async () => {
 	// Todo lo publicado, también lo agotado, con el precio de este momento (la oferta, si dura).
 	const ahora = Date.now();
 	const publicados = v.catalogo.productos.map((p) => conOfertaVigente(p, ahora));
-	const cuerpo = feedDeProductos(publicados, { sitio, categorias: v.catalogo.categorias, ahora });
+	// El envío gratis y los días de preparación los define HL; si no hay envíos, no se declaran.
+	const { envios } = await datosDeHl();
+	const cuerpo = feedDeProductos(publicados, {
+		sitio,
+		categorias: v.catalogo.categorias,
+		ahora,
+		envioGratisDesde: envios.disponible ? envios.gratisDesde : 0,
+		preparacionDias: envios.disponible ? envios.preparacionDias : undefined
+	});
 	return new Response(cuerpo, {
 		headers: {
 			'content-type': 'application/xml; charset=utf-8',

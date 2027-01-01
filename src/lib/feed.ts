@@ -50,17 +50,39 @@ export type ContextoDeFeed = {
 	sitio: string;
 	categorias: Categoria[];
 	ahora: number;
+	/** Desde qué importe el envío es gratis (lo define HL); 0 o sin el dato, no hay. */
+	envioGratisDesde?: number;
+	/** Días hábiles que tarda HL en preparar un pedido; sin el dato, no se dice. */
+	preparacionDias?: number;
 };
 
+/** El valor de un campo: un texto o, en los campos compuestos (`g:shipping`), sus partes. */
+export type ValorDeFeed = string | [string, string][];
+
+/** Nombres de la ficha técnica que Google ya recibe en su propio campo. */
+const YA_VAN = /^(marca|modelo|c[oó]digo|sku|gtin|ean|garant[ií]a)\b/i;
+
 /** Los campos de un producto, en orden. Un valor vacío no se escribe. */
-export function itemDeFeed(p: Producto, id: string, c: ContextoDeFeed): [string, string][] {
+export function itemDeFeed(p: Producto, id: string, c: ContextoDeFeed): [string, ValorDeFeed][] {
 	const madre = c.categorias.find((x) => x.slug === p.categoria);
 	const hija = p.sub ? madre?.subs.find((s) => s.slug === p.sub) : undefined;
 	const fotos = (p.imagenes ?? []).map((f) => new URL(f, c.sitio).href);
 	const descripcion = [p.resumen, ...p.descripcion].filter(Boolean).join('\n') || p.titulo;
 	// Con una oferta vigente: el precio de siempre y, aparte, el de oferta con su vigencia.
 	const enOferta = !!p.oferta && p.precioNormal !== undefined && p.precioNormal > p.precio;
-	const campos: [string, string][] = [
+	const gratisDesde = c.envioGratisDesde ?? 0;
+	// La ficha técnica, dato por dato: Google la usa para los filtros («20 V», «750 W»).
+	const detalles = (p.specs ?? [])
+		.filter(([n, v]) => n?.trim() && v?.trim() && !YA_VAN.test(n.trim()))
+		.slice(0, 20)
+		.map(([n, v]): [string, ValorDeFeed] => [
+			'g:product_detail',
+			[
+				['g:attribute_name', cortar(n.trim(), 140)],
+				['g:attribute_value', cortar(v.trim(), 1000)]
+			]
+		]);
+	const campos: [string, ValorDeFeed][] = [
 		['g:id', id],
 		['g:title', cortar(p.titulo, 150)],
 		['g:description', cortar(descripcion, 5000)],
@@ -84,7 +106,31 @@ export function itemDeFeed(p: Producto, id: string, c: ContextoDeFeed): [string,
 		// Sin código de barras, con marca y modelo Google igual lo identifica.
 		['g:identifier_exists', p.gtin || (p.marca && skuPublico(p.sku)) ? '' : 'no'],
 		['g:product_type', [madre?.nombre, hija?.nombre].filter(Boolean).join(' > ')],
-		['g:shipping_weight', p.peso > 0 ? `${p.peso} kg` : '']
+		['g:shipping_weight', p.peso > 0 ? `${p.peso} kg` : ''],
+		// El envío: gratis desde el importe que define HL (la misma condición que la etiqueta
+		// «Envío gratis» de la tarjeta). El costo de los demás depende del código postal y no se
+		// declara acá: vale la política de envíos de Merchant Center.
+		[
+			'g:shipping',
+			gratisDesde > 0 && p.precio >= gratisDesde
+				? [
+						['g:country', 'AR'],
+						['g:price', precio(0)]
+					]
+				: ''
+		],
+		[
+			'g:free_shipping_threshold',
+			gratisDesde > 0
+				? [
+						['g:country', 'AR'],
+						['g:price_threshold', precio(gratisDesde)]
+					]
+				: ''
+		],
+		['g:min_handling_time', c.preparacionDias === undefined ? '' : String(c.preparacionDias)],
+		['g:max_handling_time', c.preparacionDias === undefined ? '' : String(c.preparacionDias)],
+		...detalles
 	];
 	return campos.filter(([, v]) => v !== '');
 }
@@ -95,7 +141,11 @@ export function feedDeProductos(publicados: Producto[], c: ContextoDeFeed): stri
 	const ids = idsDeFeed(conFoto);
 	const items = conFoto.map((p, i) => {
 		const campos = itemDeFeed(p, ids[i], c)
-			.map(([k, v]) => `\t\t\t<${k}>${xml(v)}</${k}>`)
+			.map(([k, v]) =>
+				typeof v === 'string'
+					? `\t\t\t<${k}>${xml(v)}</${k}>`
+					: `\t\t\t<${k}>${v.map(([n, x]) => `<${n}>${xml(x)}</${n}>`).join('')}</${k}>`
+			)
 			.join('\n');
 		return `\t\t<item>\n${campos}\n\t\t</item>`;
 	});
