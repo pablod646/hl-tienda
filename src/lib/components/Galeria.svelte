@@ -128,7 +128,16 @@
 				onpointerup={soltar}
 			>
 				{#key item.src}
-					<CardMedia src={item.src} {alt} aspect="1/1" ambilight={resplandor} />
+					<!-- Es lo primero que se ve de la ficha: se pide ya (el CardMedia del DS, si no, espera
+					     a que la foto esté cerca de la pantalla), y la primera, antes que el resto. -->
+					<CardMedia
+						src={item.src}
+						{alt}
+						aspect="1/1"
+						ambilight={resplandor}
+						loading="eager"
+						fetchpriority={actual === 0 ? 'high' : undefined}
+					/>
 				{/key}
 			</div>
 		{/if}
